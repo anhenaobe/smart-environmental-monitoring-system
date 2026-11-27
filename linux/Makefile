@@ -67,6 +67,8 @@ install: envmond
 	install -D -m 0644 systemd/envmond.service $(DESTDIR)$(SYSTEMD_DIR)/envmond.service
 	install -D -m 0644 systemd/envmond.sysusers $(DESTDIR)$(PREFIX)/lib/sysusers.d/envmond.conf
 	install -D -m 0644 systemd/envmond.tmpfiles $(DESTDIR)$(PREFIX)/lib/tmpfiles.d/envmond.conf
+	install -d $(DESTDIR)$(PREFIX)/share/envmon/www
+	install -m 0644 www/*.html www/*.css www/*.js $(DESTDIR)$(PREFIX)/share/envmon/www/
 
 # Integracion en el host con socat (reloj real, ~1 min).
 INTEG_BIN = tests/sim_stm32 tests/crear_config
