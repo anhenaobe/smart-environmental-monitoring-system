@@ -25,8 +25,10 @@ RESET_SRC = src/reset.c tests/test_reset.c
 RESET_TARGET = tests/test_reset
 SERVICIO_SRC = src/servicio.c src/config.c src/alarm.c src/logger.c src/parser.c src/reset.c tests/test_servicio.c
 SERVICIO_TARGET = tests/test_servicio
+WEB_SRC = src/web.c src/config.c tests/test_web.c
+WEB_TARGET = tests/test_web
 
-.PHONY: all host envmond-bin install integracion integracion-valgrind integracion-larga clean check test valgrind test_parser test_config test_alarm test_logger test_uart test_reset test_servicio
+.PHONY: all host envmond-bin install integracion integracion-valgrind integracion-larga clean check test valgrind test_parser test_config test_alarm test_logger test_uart test_reset test_servicio test_web
 
 # Servicio envmond (Fase B). El mismo Makefile compila en el host x86
 # ("make host") y en la Raspberry Pi Zero 2 W, o con CC=<compilador cruzado aarch64>.
@@ -118,13 +120,19 @@ $(SERVICIO_TARGET): $(SERVICIO_SRC) src/servicio.h src/config.h src/alarm.h src/
 test_reset: $(RESET_TARGET)
 	./$(RESET_TARGET)
 
+$(WEB_TARGET): $(WEB_SRC) src/web.h src/config.h src/metrics.h src/servicio.h
+	$(CC) $(TEST_CFLAGS) $(WEB_SRC) -o $@ $(TEST_LDLIBS) -lcrypt
+
 test_servicio: $(SERVICIO_TARGET)
 	./$(SERVICIO_TARGET)
 
-test: $(TEST_TARGET) test_parser test_config test_alarm test_logger test_uart test_reset test_servicio
+test_web: $(WEB_TARGET)
+	./$(WEB_TARGET)
+
+test: $(TEST_TARGET) test_parser test_config test_alarm test_logger test_uart test_reset test_servicio test_web
 	./$(TEST_TARGET)
 
-valgrind: $(TEST_TARGET) $(PARSER_TARGET) $(CONFIG_TARGET) $(ALARM_TARGET) $(LOGGER_TARGET) $(UART_TARGET) $(RESET_TARGET) $(SERVICIO_TARGET)
+valgrind: $(TEST_TARGET) $(PARSER_TARGET) $(CONFIG_TARGET) $(ALARM_TARGET) $(LOGGER_TARGET) $(UART_TARGET) $(RESET_TARGET) $(SERVICIO_TARGET) $(WEB_TARGET)
 	valgrind --leak-check=full --error-exitcode=1 ./$(TEST_TARGET)
 	valgrind --leak-check=full --error-exitcode=1 ./$(PARSER_TARGET)
 	valgrind --leak-check=full --error-exitcode=1 --trace-children=yes ./$(CONFIG_TARGET)
@@ -133,6 +141,7 @@ valgrind: $(TEST_TARGET) $(PARSER_TARGET) $(CONFIG_TARGET) $(ALARM_TARGET) $(LOG
 	valgrind --leak-check=full --error-exitcode=1 ./$(UART_TARGET)
 	valgrind --leak-check=full --error-exitcode=1 --trace-children=yes ./$(RESET_TARGET)
 	valgrind --leak-check=full --error-exitcode=1 ./$(SERVICIO_TARGET)
+	valgrind --leak-check=full --error-exitcode=1 ./$(WEB_TARGET)
 
 clean:
-	rm -f uart_probe envmond $(INTEG_BIN) $(TEST_TARGET) $(PARSER_TARGET) $(CONFIG_TARGET) $(ALARM_TARGET) $(LOGGER_TARGET) $(UART_TARGET) $(RESET_TARGET) $(SERVICIO_TARGET)
+	rm -f uart_probe envmond $(INTEG_BIN) $(TEST_TARGET) $(PARSER_TARGET) $(CONFIG_TARGET) $(ALARM_TARGET) $(LOGGER_TARGET) $(UART_TARGET) $(RESET_TARGET) $(SERVICIO_TARGET) $(WEB_TARGET)
