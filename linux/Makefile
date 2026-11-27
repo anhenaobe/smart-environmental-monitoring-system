@@ -35,17 +35,29 @@ PUENTE_TARGET = tests/test_puente
 # Servicio envmond (Fase B). El mismo Makefile compila en el host x86
 # ("make host") y en la Raspberry Pi Zero 2 W, o con CC=<compilador cruzado aarch64>.
 ENVMOND_SRC = src/envmond.c src/servicio.c src/uart.c src/config.c src/alarm.c \
-              src/logger.c src/parser.c src/reset.c
+              src/logger.c src/parser.c src/reset.c src/http.c src/puente.c \
+              src/web.c src/metrics.c
 ENVMOND_HDR = src/servicio.h src/uart.h src/config.h src/alarm.h src/logger.h \
-              src/parser.h src/reset.h
+              src/parser.h src/reset.h src/http.h src/puente.h src/web.h src/metrics.h
+
+# CivetWeb vendorizado (third_party/civetweb/VERSION): codigo de terceros,
+# con -Wall -Wextra pero sin -Werror; sin SSL, CGI, Lua ni WebSocket.
+CIVET_DIR = third_party/civetweb
+CIVET_INC = $(CIVET_DIR)/include
+CIVET_CFLAGS ?= -std=gnu11 -O2 -Wall -Wextra
+CIVET_DEFS = -DNO_SSL -DNO_CGI -DNO_FILES_UPLOAD
+CIVET_DEPS = $(CIVET_DIR)/src/civetweb.c $(CIVET_INC)/civetweb.h $(wildcard $(CIVET_DIR)/src/*.inl)
 PREFIX ?= /usr
 DESTDIR ?=
 SYSTEMD_DIR ?= /lib/systemd/system
 
 all: uart_probe envmond
 
-envmond: $(ENVMOND_SRC) $(ENVMOND_HDR)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -Isrc $(ENVMOND_SRC) $(LDFLAGS) $(LDLIBS) -lcrypt -o $@
+civetweb.o: $(CIVET_DEPS)
+	$(CC) $(CPPFLAGS) $(CIVET_CFLAGS) $(CIVET_DEFS) -I$(CIVET_INC) -c $(CIVET_DIR)/src/civetweb.c -o $@
+
+envmond: $(ENVMOND_SRC) $(ENVMOND_HDR) civetweb.o
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Isrc -I$(CIVET_INC) $(ENVMOND_SRC) civetweb.o $(LDFLAGS) $(LDLIBS) -lcrypt -lpthread -o $@
 
 host: envmond
 
@@ -153,4 +165,4 @@ valgrind: $(TEST_TARGET) $(PARSER_TARGET) $(CONFIG_TARGET) $(ALARM_TARGET) $(LOG
 	valgrind --leak-check=full --error-exitcode=1 ./$(PUENTE_TARGET)
 
 clean:
-	rm -f uart_probe envmond $(INTEG_BIN) $(TEST_TARGET) $(PARSER_TARGET) $(CONFIG_TARGET) $(ALARM_TARGET) $(LOGGER_TARGET) $(UART_TARGET) $(RESET_TARGET) $(SERVICIO_TARGET) $(WEB_TARGET) $(PUENTE_TARGET)
+	rm -f uart_probe envmond civetweb.o $(INTEG_BIN) $(TEST_TARGET) $(PARSER_TARGET) $(CONFIG_TARGET) $(ALARM_TARGET) $(LOGGER_TARGET) $(UART_TARGET) $(RESET_TARGET) $(SERVICIO_TARGET) $(WEB_TARGET) $(PUENTE_TARGET)

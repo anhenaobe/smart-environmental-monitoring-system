@@ -173,6 +173,10 @@ uint8_t servicio_estado_sistema(const servicio_t *s, int64_t mono_ms) {
 
 servicio_modo_t servicio_modo(const servicio_t *s) { return s->modo; }
 
+const config_t *servicio_config(const servicio_t *s) {
+    return s->modo == SERVICIO_NORMAL && s->hay_config ? &s->cfg : NULL;
+}
+
 void servicio_tick(servicio_t *s, int64_t mono_ms, time_t ahora) {
     if (s->modo == SERVICIO_NORMAL && s->logger_activo && logger_tick(&s->logger, ahora) != 0)
         registrar(s, "historial: no se pudo escribir o aplicar la retencion en %s", s->dir_datos);
