@@ -18,6 +18,7 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <pthread.h>
 #include <unistd.h>
 
 #include <cmocka.h>
@@ -607,6 +608,30 @@ static void pu15_archivo_sin_contrasena_en_claro(void **state) {
     borrar("config");
 }
 
+/* Dos hilos HTTP pueden verificar a la vez (Fase C): crypt_r no comparte
+ * bufer, asi que cada hilo obtiene siempre su propio resultado. */
+typedef struct { const char *hash; const char *pw; bool esperado; int errores; } hilo_t;
+
+static void *verificar_muchas(void *arg) {
+    hilo_t *h = arg;
+    for (int i = 0; i < 40; i++)
+        if (config_verificar_password(h->pw, h->hash) != h->esperado) h->errores++;
+    return NULL;
+}
+
+static void pu15_verificacion_concurrente(void **state) {
+    (void)state;
+    char ha[CONFIG_HASH_MAX], hb[CONFIG_HASH_MAX];
+    assert_int_equal(config_hash_password("clave-hilo-A1", ha), 0);
+    assert_int_equal(config_hash_password("clave-hilo-B2", hb), 0);
+    hilo_t t[4] = { { ha, "clave-hilo-A1", true, 0 }, { hb, "clave-hilo-B2", true, 0 },
+                    { ha, "clave-hilo-B2", false, 0 }, { hb, "clave-hilo-A1", false, 0 } };
+    pthread_t id[4];
+    for (int i = 0; i < 4; i++) assert_int_equal(pthread_create(&id[i], NULL, verificar_muchas, &t[i]), 0);
+    for (int i = 0; i < 4; i++) assert_int_equal(pthread_join(id[i], NULL), 0);
+    for (int i = 0; i < 4; i++) assert_int_equal(t[i].errores, 0);
+}
+
 int main(void) {
     const struct CMUnitTest pruebas[] = {
         cmocka_unit_test(pu14_valida_se_acepta),
@@ -631,6 +656,7 @@ int main(void) {
         cmocka_unit_test(pu15_formato_del_hash),
         cmocka_unit_test(pu15_verificacion),
         cmocka_unit_test(pu15_archivo_sin_contrasena_en_claro),
+        cmocka_unit_test(pu15_verificacion_concurrente),
     };
     return cmocka_run_group_tests_name("config", pruebas, crear_dir, borrar_dir);
 }

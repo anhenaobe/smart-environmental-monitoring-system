@@ -1,0 +1,31 @@
+<!doctype html>
+<!--
+  PROVISIONAL (Fase C de envmond): página mínima para probar la API
+  (PI-08, PI-14) mientras Juan Fernando construye el dashboard, el historial
+  y el diagnóstico (docs/roles.md). La reemplaza con sus vistas.
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor del gabinete</title>
+<link rel="stylesheet" href="/estilo.css">
+<script src="/index.js" defer></script>
+</head>
+<body>
+<p class="aviso">Página provisional: el dashboard definitivo lo prepara Juan Fernando.</p>
+<h1 id="nombre">Monitor del gabinete</h1>
+<div class="tarjeta">
+  <div class="par">
+    <div><div>Temperatura</div><div class="valor" id="temp">—</div></div>
+    <div><div>Humedad relativa</div><div class="valor" id="hr">—</div></div>
+  </div>
+  <p id="estado">Cargando…</p>
+</div>
+<nav>
+  <a href="/ajustes.html">Ajustes</a>
+  <a href="/api/historial">Historial (JSON)</a>
+  <a href="/api/diagnostico">Diagnóstico (JSON)</a>
+</nav>
+</body>
+</html>

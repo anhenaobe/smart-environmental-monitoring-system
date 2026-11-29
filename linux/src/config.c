@@ -9,6 +9,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/random.h>
 #include <sys/stat.h>
@@ -280,6 +281,19 @@ void config_sugerida(config_t *c) {
 
 /* ---------- hash de la contrasena (PU-15) ---------- */
 
+/* crypt() devuelve un bufer estatico: con varios hilos HTTP (Fase C) se usa
+ * crypt_r con un area propia por llamada (struct crypt_data, ~32 KiB, en el
+ * monton para no cargar la pila de los hilos). El area se borra al final. */
+static bool crypt_seguro(const char *password, const char *ajuste, char out[CONFIG_HASH_MAX]) {
+    struct crypt_data *area = calloc(1, sizeof(*area));
+    if (area == NULL) return false;
+    const char *h = crypt_r(password, ajuste, area);
+    const bool ok = h != NULL && hash_bien_formado(h) && copiar(out, CONFIG_HASH_MAX, h);
+    explicit_bzero(area, sizeof(*area));
+    free(area);
+    return ok;
+}
+
 int config_hash_password(const char *password, char out[CONFIG_HASH_MAX]) {
     if (password == NULL) return -1;
     unsigned char azar[CONFIG_SAL_LEN];
@@ -298,15 +312,13 @@ int config_hash_password(const char *password, char out[CONFIG_HASH_MAX]) {
     ajuste[3u + CONFIG_SAL_LEN] = '$';
     ajuste[4u + CONFIG_SAL_LEN] = '\0';
 
-    const char *h = crypt(password, ajuste);
-    if (h == NULL || !hash_bien_formado(h) || !copiar(out, CONFIG_HASH_MAX, h)) return -1;
-    return 0;
+    return crypt_seguro(password, ajuste, out) ? 0 : -1;
 }
 
 bool config_verificar_password(const char *password, const char *hash) {
     if (password == NULL || !hash_bien_formado(hash)) return false;
-    const char *h = crypt(password, hash);
-    if (h == NULL) return false;
+    char h[CONFIG_HASH_MAX];
+    if (!crypt_seguro(password, hash, h)) return false;
     size_t n = strlen(hash);
     if (strlen(h) != n) return false;
     unsigned char dif = 0;

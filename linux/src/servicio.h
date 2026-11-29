@@ -116,6 +116,8 @@ void servicio_detener(servicio_t *s);
 
 uint8_t servicio_estado_sistema(const servicio_t *s, int64_t mono_ms);
 servicio_modo_t servicio_modo(const servicio_t *s);
+/* Configuracion vigente (NULL fuera del modo normal). */
+const config_t *servicio_config(const servicio_t *s);
 void servicio_instantanea(const servicio_t *s, int64_t mono_ms, time_t ahora,
                           servicio_instantanea_t *out);
 
