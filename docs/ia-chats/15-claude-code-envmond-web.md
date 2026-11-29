@@ -26,7 +26,7 @@ Este archivo resume las sesiones y no es una exportación completa de la convers
   - `config.c`: pasó a `crypt_r` porque `crypt` no es seguro con varios hilos.
   - `envmond.c`: opciones `--http-puerto` y `--www-dir`, y ajuste del reloj.
   - Páginas en `linux/www/` y la unidad systemd.
-- **Rechazo de `Transfer-Encoding`:** se leyó en `civetweb.c` (`get_request`) que CivetWeb acepta `chunked`, ignora `Content-Length` si vienen los dos y deja `content_length = -1` sin cabecera. Por eso `leer_formulario` responde 400 `transfer_encoding` con cualquier valor (también `identity`) y **411 `sin_longitud`** si falta `Content-Length`. El 411 es una propuesta de la herramienta, pendiente de confirmar por Mateo. Está documentado en §2bis (tabla de errores y orden de las comprobaciones).
+- **Rechazo de `Transfer-Encoding`:** se leyó en `civetweb.c` (`get_request`) que CivetWeb acepta `chunked`, ignora `Content-Length` si vienen los dos y deja `content_length = -1` sin cabecera. Por eso `leer_formulario` responde 400 `transfer_encoding` con cualquier valor (también `identity`) y **411 `sin_longitud`** si falta `Content-Length` (propuesta de la herramienta, aceptada por Mateo el 2026-11-29). Está documentado en §2bis (tabla de errores y orden de las comprobaciones).
 - **Pruebas:**
   - CMocka: 13 de `web`, 6 de `puente` (con un hilo que simula el lazo) y `pu15_verificacion_concurrente` (4 hilos).
   - Integración en host, casos F (web: 44 comprobaciones) y G (`/api/estado` frente a las tramas: 11). En total 83/83 y, bajo Valgrind, 97/97 (0 errores, sin fugas). También pasaron `make -C linux clean all check`, `test` (114 pruebas), `valgrind` y `make -C tests check`.
@@ -37,7 +37,7 @@ Este archivo resume las sesiones y no es una exportación completa de la convers
 | M1: ajustes sin verificar la contraseña | Detectado: fallan 3 comprobaciones de integración (401, "no cambia nada", 429) |
 | M2: sin bloqueo de intentos | Detectado: falla la del 429 con `Retry-After` |
 | M3: nombre sin escapar en `/api/estado` y `/api/config` | Detectado: falla `json_estado_sin_datos_y_con_datos` de `test_web` |
-| M4a: bring-up en modo normal, quitando solo la comprobación de `http.c` | **No detectado, como se esperaba:** el lazo vuelve a comprobar el modo y responde 409 (defensa en profundidad) |
+| M4a: bring-up en modo normal, quitando solo la comprobación de `http.c` | **No detectado, como se esperaba:** el lazo vuelve a comprobar el modo y responde 409 (defensa en profundidad, aceptada por Mateo y explicada en la guía §7.2) |
 | M4b: bring-up en modo normal, quitando también la comprobación del lazo | Detectado: fallan 3 (el segundo bring-up da 200 y cambia la contraseña) |
 
   M1 y M2 solo los detecta la integración; no hay prueba unitaria de los manejadores HTTP.
@@ -49,7 +49,6 @@ Este archivo resume las sesiones y no es una exportación completa de la convers
 ## Pendiente
 
 - Aprobación de `interfaces.md` §2bis por Juan Fernando.
-- Confirmación de Mateo del 411 para un POST sin `Content-Length`.
-- RF-46: decidir con Andrew el acceso al bring-up. La recomendación es un punto de acceso Wi-Fi propio (guía §7.5); falta decidir también cómo se une el equipo a la red después. `requerimientos.md` §6 todavía tiene las opciones de la Duo S.
+- RF-46: decidir con Andrew el acceso al bring-up. La recomendación es un punto de acceso Wi-Fi propio (guía §7.5 y `requerimientos.md` §6, ya actualizada para la Zero 2 W); falta decidir también cómo se une el equipo a la red después.
 - En la Raspberry Pi Zero 2 W: compilación aarch64, RAM de CivetWeb, puerto 80 y `CAP_SYS_TIME` con systemd; verificación formal de PI-14, PB-02, PB-03 y PB-06 por Juan Fernando.
 - Actualizar CivetWeb cuando se publique la corrección de `chunked` + `Content-Length`.
