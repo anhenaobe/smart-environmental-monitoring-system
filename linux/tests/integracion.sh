@@ -16,6 +16,9 @@ ENVMOND=$AQUI/envmond
 SIM=$AQUI/tests/sim_stm32
 CREAR=$AQUI/tests/crear_config
 
+WWW=$AQUI/www
+HTTP_PUERTO=${HTTP_PUERTO:-$((18000 + $$ % 1000))}
+URL=http://127.0.0.1:$HTTP_PUERTO
 W=$(mktemp -d "${TMPDIR:-/tmp}/envmond-integ-XXXXXX")
 SOCAT_PID=
 ENVMOND_PID=
@@ -53,12 +56,14 @@ arrancar() { # nombre del caso
     if [ "$VALGRIND" = 1 ]; then
         valgrind --leak-check=full --show-leak-kinds=definite,indirect --errors-for-leak-kinds=definite,indirect \
             --error-exitcode=99 --log-file="$W/$1.vg" \
-            "$ENVMOND" --uart "$W/tty-envmond" --config-dir "$W/etc" --data-dir "$W/datos" 2>"$LOG" &
+            "$ENVMOND" --uart "$W/tty-envmond" --config-dir "$W/etc" --data-dir "$W/datos" \
+            --http-puerto "$HTTP_PUERTO" --www-dir "$WWW" 2>"$LOG" &
     else
-        "$ENVMOND" --uart "$W/tty-envmond" --config-dir "$W/etc" --data-dir "$W/datos" 2>"$LOG" &
+        "$ENVMOND" --uart "$W/tty-envmond" --config-dir "$W/etc" --data-dir "$W/datos" \
+            --http-puerto "$HTTP_PUERTO" --www-dir "$WWW" 2>"$LOG" &
     fi
     ENVMOND_PID=$!
-    for _ in $(seq 1 50); do grep -q "abierto\|arranque:" "$LOG" 2>/dev/null && break; sleep 0.2; done
+    for _ in $(seq 1 100); do grep -q "http: escuchando" "$LOG" 2>/dev/null && break; sleep 0.2; done
     sleep 0.5
 }
 
@@ -155,6 +160,140 @@ else
     comprobar "E: el archivo se conserva" [ -e "$W/etc/config" ]
     comprobar "E: lo registra en el log" grep -q "configuracion invalida" "$W/e.log"
     detener e
+
+    echo "== F. Web: bring-up, ajustes con contrasena, API y seguridad =="
+    reiniciar_dirs
+    hoy=$(date +%F)
+    fila=$(( $(date +%s) / 60 * 60 - 3600 ))
+    printf '%s\n%s,1,20,20.50,20.00,21.00,45.00,44.00,46.00\n' \
+        "inicio_utc,hora_ok,n_validas,temp_prom,temp_min,temp_max,hr_prom,hr_min,hr_max" \
+        "$fila" > "$W/datos/$hoy.csv"
+    arrancar f
+    "$SIM" "$W/tty-stm32" env 24 53 40 > "$W/f.rx" &
+    SIM_PID=$!
+    sleep 4
+    cod() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+    cab() { curl -s -D - -o /dev/null "$@" | tr -d '\r'; }
+    cuerpo() { curl -s "$@"; }
+    FORM='nombre=Gabinete+A&ntp=&intervalo_registro_s=60&temp_min=18&temp_max=22&hr_min=35&hr_max=50&retencion_dias=7'
+
+    comprobar "F: en bring-up / redirige a /bringup.html" \
+        sh -c "curl -s -D - -o /dev/null '$URL/' | tr -d '\r' | grep -qx 'Location: /bringup.html'"
+    comprobar "F: en bring-up /ajustes.html tambien redirige" [ "$(cod "$URL/ajustes.html")" = 302 ]
+    comprobar "F: /bringup.html responde 200" [ "$(cod "$URL/bringup.html")" = 200 ]
+    cab -H 'Origin: http://evil.example' "$URL/bringup.html" > "$W/f.cab"
+    comprobar "F: CSP y X-Frame-Options en los archivos" \
+        sh -c "grep -q \"^Content-Security-Policy: default-src 'self'\" '$W/f.cab' && grep -qx 'X-Frame-Options: DENY' '$W/f.cab'"
+    comprobar "F: sin CORS aunque llegue un Origin ajeno" sh -c "! grep -qi '^Access-Control-Allow' '$W/f.cab'"
+    comprobar "F: /api/estado en bring-up: estado_sistema 0" \
+        sh -c "curl -s '$URL/api/estado' | grep -q '\"estado_sistema\":0,\"nombre\":null'"
+    comprobar "F: /api/estado con la medicion de las ENV (24 °C, 53 %)" \
+        sh -c "curl -s '$URL/api/estado' | grep -q '\"valida\":true,\"temp_c\":24.00,\"hr\":53.00'"
+    comprobar "F: Cache-Control: no-store en la API" \
+        sh -c "curl -s -D - -o /dev/null '$URL/api/estado' | tr -d '\r' | grep -qx 'Cache-Control: no-store'"
+    comprobar "F: metodo incorrecto -> 405" [ "$(cod "$URL/api/bringup")" = 405 ]
+    comprobar "F: ruta de API inexistente -> 404" [ "$(cod "$URL/api/nada")" = 404 ]
+    comprobar "F: POST con Origin ajeno -> 403" \
+        [ "$(cod -H 'Origin: http://evil.example' -d "$FORM&password=clave-segura-1" "$URL/api/bringup")" = 403 ]
+    comprobar "F: POST sin urlencoded -> 415" \
+        [ "$(cod -H 'Content-Type: text/plain' --data-binary x "$URL/api/bringup")" = 415 ]
+    comprobar "F: POST con Transfer-Encoding: chunked -> 400" \
+        [ "$(cod -H 'Transfer-Encoding: chunked' --data-binary "$FORM&password=clave-segura-1" "$URL/api/bringup")" = 400 ]
+    cuerpo -H 'Transfer-Encoding: chunked' --data-binary "$FORM&password=clave-segura-1" "$URL/api/bringup" > "$W/f.te"
+    comprobar "F: Transfer-Encoding responde error transfer_encoding" grep -q '"error":"transfer_encoding"' "$W/f.te"
+    # Content-Length y Transfer-Encoding a la vez (contrabando de peticiones):
+    # CivetWeb haria caso a chunked; envmond rechaza la peticion entera.
+    printf 'POST /api/bringup HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 5\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n0\r\n\r\n' \
+        | socat -t 3 - "TCP:127.0.0.1:$HTTP_PUERTO" > "$W/f.te2" 2>/dev/null || true
+    comprobar "F: Content-Length + Transfer-Encoding -> 400" sh -c "head -1 '$W/f.te2' | grep -q ' 400 '"
+    comprobar "F: Transfer-Encoding: identity tambien -> 400" \
+        [ "$(cod -H 'Transfer-Encoding: identity' -d "$FORM&password=clave-segura-1" "$URL/api/bringup")" = 400 ]
+    printf 'POST /api/bringup HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/x-www-form-urlencoded\r\nConnection: close\r\n\r\n' \
+        | socat -t 3 - "TCP:127.0.0.1:$HTTP_PUERTO" > "$W/f.sincl" 2>/dev/null || true
+    comprobar "F: POST sin Content-Length -> 411" sh -c "head -1 '$W/f.sincl' | grep -q ' 411 '"
+    comprobar "F: los rechazos de encuadre no crean config" [ ! -e "$W/etc/config" ]
+    comprobar "F: cuerpo de mas de 4 KiB -> 413" \
+        [ "$(cod --data-binary "nombre=$(head -c 5000 /dev/zero | tr '\0' a)" "$URL/api/bringup")" = 413 ]
+    comprobar "F: campo desconocido -> 400" [ "$(cod -d "$FORM&password=clave-segura-1&x=1" "$URL/api/bringup")" = 400 ]
+    cuerpo -d "$FORM&password=corta" "$URL/api/bringup" > "$W/f.422"
+    comprobar "F: contrasena de 5 caracteres -> 422 junto al campo" grep -q '"errores":{"password":"longitud"}' "$W/f.422"
+    cuerpo -d "nombre=G&ntp=&intervalo_registro_s=60&temp_min=21.5&temp_max=22&hr_min=35&hr_max=50&retencion_dias=7&password=clave-segura-1" \
+        "$URL/api/bringup" > "$W/f.estrecho"
+    comprobar "F: rango menor que 2 x histeresis -> 422 estrecho" grep -q '"temp_max":"estrecho"' "$W/f.estrecho"
+    comprobar "F: PB-02: con datos invalidos no se crea config" [ ! -e "$W/etc/config" ]
+    comprobar "F: POST /api/bringup valido -> 200" \
+        [ "$(cod -H "Origin: $URL" -d "$FORM&password=clave-segura-1" "$URL/api/bringup")" = 200 ]
+    comprobar "F: config guardada sin la contrasena en claro" \
+        sh -c "[ -e '$W/etc/config' ] && ! grep -q 'clave-segura-1' '$W/etc/config' && grep -q 'admin_hash=\\\$6\\\$' '$W/etc/config'"
+    sleep 2
+    comprobar "F: PB-03 en host: SYS,1 tras guardar (antes SYS,0)" \
+        [ "$(awk '/RX SYS,0/ {v=1} v && /RX SYS,1/ {print "si"; exit}' "$W/f.rx")" = si ]
+    comprobar "F: un segundo bring-up -> 409" [ "$(cod -d "$FORM&password=otra-clave-9" "$URL/api/bringup")" = 409 ]
+    comprobar "F: en normal /bringup.html redirige a /" \
+        sh -c "curl -s -D - -o /dev/null '$URL/bringup.html' | tr -d '\r' | grep -qx 'Location: /'"
+    comprobar "F: /api/config sin admin_hash" sh -c "curl -s '$URL/api/config' | grep -q '\"modo\":\"normal\"' && ! curl -s '$URL/api/config' | grep -q 'hash'"
+
+    AJ='nombre=Gabinete+A&temp_min=18&temp_max=25&hr_min=35&hr_max=50'
+    comprobar "F: ajustes con Transfer-Encoding -> 400 (antes de verificar la contrasena)" \
+        [ "$(cod -H 'Transfer-Encoding: chunked' --data-binary "$AJ&password=clave-segura-1" "$URL/api/ajustes")" = 400 ]
+    comprobar "F: PI-14: ajustes con contrasena incorrecta -> 401" [ "$(cod -d "$AJ&password=mala-clave-1" "$URL/api/ajustes")" = 401 ]
+    comprobar "F: PI-14: ajustes sin contrasena -> 401" [ "$(cod -d "$AJ" "$URL/api/ajustes")" = 401 ]
+    comprobar "F: PI-14: sin contrasena valida no cambia nada" grep -q '^temp_max=22.0$' "$W/etc/config"
+    comprobar "F: PI-14: ajustes con la contrasena correcta -> 200" [ "$(cod -d "$AJ&password=clave-segura-1" "$URL/api/ajustes")" = 200 ]
+    comprobar "F: PI-14: el umbral nuevo queda aplicado" \
+        sh -c "grep -q '^temp_max=25.0$' '$W/etc/config' && curl -s '$URL/api/config' | grep -q '\"temp_max\":25.00'"
+    for _ in 1 2 3 4 5; do cod -d "$AJ&password=mala-clave-1" "$URL/api/ajustes" > /dev/null; done
+    cab -d "$AJ&password=clave-segura-1" "$URL/api/ajustes" > "$W/f.429"
+    comprobar "F: tras 5 contrasenas incorrectas -> 429 con Retry-After (aun con la correcta)" \
+        sh -c "head -1 '$W/f.429' | grep -q ' 429 ' && grep -q '^Retry-After: 3[0-9]\$' '$W/f.429'"
+
+    cuerpo "$URL/api/historial?horas=2" > "$W/f.hist"
+    comprobar "F: /api/historial devuelve la fila de hace 1 h" grep -q "\"inicio\":$fila,\"hora_ok\":true,\"n_validas\":20" "$W/f.hist"
+    comprobar "F: /api/historial?horas=0 -> 400" [ "$(cod "$URL/api/historial?horas=0")" = 400 ]
+    comprobar "F: /api/historial?horas=abc -> 400" [ "$(cod "$URL/api/historial?horas=abc")" = 400 ]
+    cuerpo "$URL/api/diagnostico" > "$W/f.diag"
+    comprobar "F: /api/diagnostico: el puerto HTTP es de envmond (RF-61)" \
+        grep -q "\"puerto\":$HTTP_PUERTO,\"proceso\":\"envmond\"" "$W/f.diag"
+    comprobar "F: /api/diagnostico: bytes y tramas UART (RF-62)" grep -q '"uart":{"bytes_rx":[1-9]' "$W/f.diag"
+    kill "$SIM_PID" 2>/dev/null || true
+    wait "$SIM_PID" 2>/dev/null || true
+    detener f
+    comprobar "F: RNF-12: sin URLs externas en www/" sh -c "! grep -rniE 'https?://' '$WWW'"
+    comprobar "F: sin scripts ni estilos en linea (CSP)" sh -c "! grep -rnE '<script>|<style|style=|onclick=' '$WWW'"
+
+    echo "== G. /api/estado frente a las tramas: normal, estado != 0 y sin datos =="
+    reiniciar_dirs
+    "$CREAR" "$W/etc"
+    arrancar g
+    est() { curl -s "$URL/api/estado"; }
+    est > "$W/g.0"
+    comprobar "G: sin tramas: medicion nula, stm32 null y seg_desde_ultima null" \
+        sh -c "grep -q '\"medicion\":{\"valida\":false,\"temp_c\":null,\"hr\":null,\"estado_sensor\":null,\"seq\":null}' '$W/g.0' \
+               && grep -q '\"seg_desde_ultima\":null},\"stm32\":null}' '$W/g.0' && grep -q '\"estado_sistema\":1' '$W/g.0'"
+    # Linea de tiempo del simulador (s): 0 STA y ENV valida (seq 0); 3-8 silencio;
+    # 8 ENV con estado 1 (seq 1); hasta 14 silencio.
+    "$SIM" "$W/tty-stm32" sta env 21 45 1 espera 5 falla 1 espera 3 > "$W/g.rx" &
+    SIM_PID=$!
+    sleep 2;   est > "$W/g.1"
+    sleep 4.5; est > "$W/g.2"
+    sleep 3.5; est > "$W/g.3"
+    wait "$SIM_PID" || true
+    comprobar "G: ENV normal: valida con 21 °C y 45 %, estado 0 y seq 0" \
+        grep -q '"medicion":{"valida":true,"temp_c":21.00,"hr":45.00,"estado_sensor":0,"seq":0}' "$W/g.1"
+    comprobar "G: ENV normal: estado_sistema 1 y nombre de la config" \
+        sh -c "grep -q '\"estado_sistema\":1,\"nombre\":\"' '$W/g.1'"
+    comprobar "G: con STA: stm32 con fw 0.3.0 y uptime 42" \
+        grep -q '"stm32":{"uptime_s":42,"err_i2c":0,"causa_reset":0,"fw":"0.3.0","lazo_max_us":850,"pila_libre_b":2048}' "$W/g.1"
+    comprobar "G: ENV normal: seg_desde_ultima 0 a 2" grep -qE '"seg_desde_ultima":[012]}' "$W/g.1"
+    comprobar "G: RF-25: sin ENV valida en mas de 5 s -> sin datos (valida false, valores null)" \
+        grep -q '"medicion":{"valida":false,"temp_c":null,"hr":null,"estado_sensor":0,"seq":0}' "$W/g.2"
+    comprobar "G: sin datos: seg_desde_ultima >= 5" grep -qE '"seg_desde_ultima":([5-9]|[1-9][0-9])}' "$W/g.2"
+    comprobar "G: ENV con estado 1: valida false, valores null, estado_sensor 1, seq 1" \
+        grep -q '"medicion":{"valida":false,"temp_c":null,"hr":null,"estado_sensor":1,"seq":1}' "$W/g.3"
+    comprobar "G: la ENV con estado 1 cuenta como trama correcta (tramas_ok 3)" \
+        grep -q '"uart":{"tramas_ok":3,"err_checksum":0,"err_trama":0,"desconocidas":0,"perdidas":0' "$W/g.3"
+    comprobar "G: estado_sistema sigue en 1 (sin datos no es alarma)" grep -q '"estado_sistema":1' "$W/g.3"
+    detener g
 fi
 
 echo "== $((casos - fallos))/$casos comprobaciones correctas =="
