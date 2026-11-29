@@ -87,6 +87,13 @@ static int responder_ok(struct mg_connection *c) {
  * ya respondido. */
 static int leer_formulario(struct mg_connection *c, web_form_t *f) {
     const struct mg_request_info *ri = mg_get_request_info(c);
+    /* Solo cuerpos con Content-Length. CivetWeb acepta "chunked" (e ignora
+     * Content-Length si vienen las dos), asi que cualquier Transfer-Encoding,
+     * incluso "identity", se rechaza antes de leer: un unico encuadre posible
+     * y el limite de 4 KiB se comprueba antes de recibir el cuerpo. */
+    if (mg_get_header(c, "Transfer-Encoding") != NULL)
+        return responder_error(c, 400, "transfer_encoding", NULL);
+    if (ri->content_length < 0) return responder_error(c, 411, "sin_longitud", NULL);
     if (!web_origen_valido(mg_get_header(c, "Origin"), mg_get_header(c, "Host")))
         return responder_error(c, 403, "origen", NULL);
     const char *tipo = mg_get_header(c, "Content-Type");

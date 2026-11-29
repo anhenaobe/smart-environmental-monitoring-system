@@ -51,17 +51,20 @@ Propuesta de Mateo para la Fase C, que se aprueba en la revisión del PR. Comple
 | HTTP | `error` | Cuándo |
 |---|---|---|
 | 400 | `mal_formado` | Cuerpo no decodificable, campo repetido o desconocido |
+| 400 | `transfer_encoding` | POST con cabecera `Transfer-Encoding` (cualquier valor, también `chunked` o `identity`) |
 | 401 | `password` | Contraseña incorrecta o vacía en `POST /api/ajustes` |
 | 403 | `origen` | POST con cabecera `Origin` distinta del `Host` (protección CSRF básica) |
 | 404 | `no_encontrado` | Ruta de la API inexistente |
 | 405 | `metodo` | Método no admitido; incluye `Allow` |
 | 409 | `modo` | Operación no válida en el modo actual (bring-up, normal o reset en curso) |
+| 411 | `sin_longitud` | POST sin `Content-Length` |
 | 413 | `demasiado_grande` | Cuerpo de más de 4 KiB |
 | 415 | `tipo` | POST sin `Content-Type: application/x-www-form-urlencoded` |
 | 422 | `validacion` | Algún campo no es válido; agrega `errores` (ver abajo) |
 | 429 | `bloqueado` | 5 contraseñas incorrectas seguidas: bloqueo de 30 s; agrega `reintentar_en_s` y la cabecera `Retry-After` |
 | 503 | `ocupado` | El servicio no atendió la petición en 2 s |
 
+- **Cuerpo de los POST:** solo se acepta con `Content-Length` ≤ 4 KiB. Una petición con `Transfer-Encoding` se rechaza con 400 antes de leer el cuerpo: así hay un único encuadre posible (CivetWeb daría prioridad a `chunked` sobre `Content-Length`) y el límite de 4 KiB se aplica antes de recibir nada. Las comprobaciones van en este orden: `Transfer-Encoding` (400), `Content-Length` (411), `Origin` (403), `Content-Type` (415) y tamaño (413).
 - **Redirecciones (RF-41, RF-44):**
   - En **bring-up** (o con un reset en curso), toda petición `GET` que no sea `/bringup.html`, `/estilo.css`, `/comun.js`, `/bringup.js` ni `/api/*` responde `302` con `Location: /bringup.html`.
   - En **normal**, `GET /bringup.html` responde `302` con `Location: /`.
