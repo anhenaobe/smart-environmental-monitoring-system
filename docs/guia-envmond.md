@@ -1,12 +1,12 @@
 # Guía de estudio de `envmond`
 
-Versión: Fase B (servicio: `uart`, `reset`, `servicio`, `envmond`, systemd) sobre la Fase A (lógica: `config`, `alarm`, `logger`) · 2026-11-27 · crece en la Fase C (web).
+Versión: Fase C (web: `web`, `puente`, `http` con CivetWeb y páginas de bring-up y ajustes) sobre la Fase B (servicio: `uart`, `reset`, `servicio`, `envmond`, systemd) y la Fase A (lógica: `config`, `alarm`, `logger`) · 2026-11-29.
 
 Esta guía explica **qué hace** el servicio Linux `envmond`, **por qué** está hecho así y **qué alternativas** se descartaron, para poder defenderlo en la sustentación. Las fuentes de verdad siguen siendo [requerimientos.md](requerimientos.md), [arquitectura.md](arquitectura.md), [interfaces.md](interfaces.md) y [protocolo-uart.md](protocolo-uart.md); aquí no se define nada nuevo del contrato.
 
 ## 1. Qué es `envmond` en una frase
 
-Un único proceso en C que corre en la SBC (**Raspberry Pi Zero 2 W** con Raspberry Pi OS; reemplaza a la Milk-V Duo S, que se perdió), con un hilo de servicio (más los hilos HTTP de CivetWeb en la Fase C, §6.1): lee las tramas del STM32 por UART, valida cada medición, decide si hay alarma, guarda el historial agregado en la microSD, guarda la configuración del bring-up y la sirve por web.
+Un único proceso en C que corre en la SBC (**Raspberry Pi Zero 2 W** con Raspberry Pi OS; reemplaza a la Milk-V Duo S, que se perdió), con un hilo de servicio (más dos hilos HTTP de CivetWeb, §6.1 y §7): lee las tramas del STM32 por UART, valida cada medición, decide si hay alarma, guarda el historial agregado en la microSD, guarda la configuración del bring-up y la sirve por web.
 
 ## 2. Módulos
 
@@ -21,7 +21,10 @@ Un único proceso en C que corre en la SBC (**Raspberry Pi Zero 2 W** con Raspbe
 | `reset` | **Fase B** | Marcador `reset.pending` durable y borrado idempotente (RF-52, RF-53) | Que un corte en cualquier punto deje un estado coherente (PU-12) |
 | `servicio` | **Fase B** | Núcleo: modos bring-up, normal y reset; `SYS` cada 1 s; `BTN`/`ACK`; instantánea para `/api/estado` | Sin E/S directa ni relojes propios: se prueba entero con relojes simulados |
 | `envmond.c` | **Fase B** | `main`: opciones, `signalfd`, lazo `poll`, reapertura de la UART | Solo E/S; toda la lógica está en `servicio` |
-| `http` (CivetWeb), páginas | Fase C | API JSON y páginas de bring-up y ajustes | — |
+| `web` | **Fase C** | Funciones puras de la API: JSON con escape, formulario urlencoded con límites, `Origin`, límite de intentos, historial desde los CSV | Sin CivetWeb ni hilos: se prueba con CMocka como el resto (13 pruebas) |
+| `puente` | **Fase C** | Vista del estado y buzón de pedidos entre el lazo y los hilos HTTP | El lazo sigue siendo el único dueño del estado (§7.2) |
+| `http` (CivetWeb) | **Fase C** | Rutas de [interfaces.md §2bis](interfaces.md), redirecciones del bring-up, cabeceras de seguridad | Solo despacha y responde; la lógica está en `web` y `puente` |
+| Páginas (`linux/www/`) | **Fase C** | `bringup.html`, `ajustes.html` y un `index.html` **provisional** | JS y CSS en archivos propios por la CSP; las vistas de consulta y diagnóstico son de Juan Fernando |
 
 ### 2.1 `config`
 
@@ -98,7 +101,7 @@ inicio_utc,hora_ok,n_validas,temp_prom,temp_min,temp_max,hr_prom,hr_min,hr_max
 4. `servicio_bytes` recibe el mensaje: `alarm_env` actualiza la frescura y las rachas; en modo normal, `logger_muestra` suma la lectura al intervalo en curso. En bring-up solo se actualizan los contadores y la frescura (sin historial ni alarmas).
 5. `servicio_tick`, en cada vuelta del lazo: cuando el intervalo termina, `logger_tick` escribe la fila en el CSV del día.
 6. Cada 1 s `servicio_tick` envía `SYS,<estado>` (0 bring-up, 1 normal, 2 alarma, 3 reset) y el STM32 pone el LED correspondiente. El plazo de `poll` es justo el tiempo hasta el siguiente `SYS`, así el lazo no gira en vano.
-7. *(Fase C)* `GET /api/estado` devuelve el estado en RAM; `temp_c` y `hr` van en `null` si `valida = false`.
+7. En cada vuelta, el lazo publica una copia del estado en el `puente`. `GET /api/estado` la copia bajo el mutex y la devuelve en JSON; `temp_c` y `hr` van en `null` si `valida = false` (trama con estado ≠ 0, o más de 5 s sin una válida).
 
 ## 4. Guardado atómico de la configuración (RF-43, PU-07)
 
@@ -187,7 +190,59 @@ En el manual `systemd.exec(5)` de systemd 257 (el instalado en el equipo de desa
 
 El diseño de la Fase B no cambia con la placa: systemd, usuario `envmon`, `ProtectSystem=strict` y CivetWeb con hilos.
 
-## 7. Preguntas probables del profesor
+## 7. Fase C: la web dentro de `envmond`
+
+### 7.1 CivetWeb y por qué ese commit
+
+- **Por qué CivetWeb:** licencia MIT (compatible con la GPL-3.0 del repositorio), en C, embebible y compilable sin SSL, CGI, Lua, WebSocket ni subida de archivos (`-DNO_SSL -DNO_CGI -DNO_FILES_UPLOAD`). Las alternativas descartadas están en §6.1 y en `arquitectura.md` D4.
+- **Vendorizado:** `linux/third_party/civetweb/` es una copia **sin modificar** de `civetweb.h`, `civetweb.c`, las 5 `.inl` que se incluyen con esas opciones (comprobado con `cc -H`) y `LICENSE.md`. `VERSION` registra la URL, el commit, la fecha y los SHA-256 del tarball y de cada archivo (`sha256sum -c VERSION.sha256`). Vendorizar evita depender de un paquete de la distribución con otra versión u otras opciones.
+- **Por qué el commit `3309a6ca` y no la release v1.16 (2023):** después de v1.16 se corrigieron dos desbordamientos de enteros, dos desbordamientos de *heap* en la redirección de URI de directorios y el análisis de formularios urlencoded. Todas esas correcciones son ancestros de `3309a6ca`.
+- **Por qué no `588860e3`, el último commit de `master`:** es justo el que deja de aceptar `chunked` junto con `Content-Length`, pero no compila y su propio CI falla. Decisión de Mateo: usar su padre `3309a6ca` y cubrir ese punto en `envmond`, rechazando cualquier `Transfer-Encoding` (§7.3). Cuando CivetWeb publique la corrección, se actualiza el directorio.
+
+### 7.2 El puente entre el lazo y los hilos HTTP
+
+CivetWeb crea un hilo de escucha y `num_threads = 2` trabajadores. El lazo `poll` sigue siendo el único dueño de la UART, la alarma, el historial, la configuración y el reset. El módulo `puente` es lo único que comparten:
+
+1. **Vista:** en cada vuelta del lazo, `puente_publicar` copia la instantánea, el modo, la configuración y los contadores bajo un mutex. Un manejador `GET` hace `puente_leer_vista` (otra copia) y arma el JSON **fuera** del mutex. El mutex solo dura un `memcpy`.
+2. **Buzón de pedidos:** un `POST` válido deja la configuración nueva en un buzón de una posición, con un número de turno, y escribe en un `eventfd` que está en el `poll` del lazo. El lazo despierta, comprueba que el modo sigue siendo el pedido, ajusta la hora si corresponde, aplica la configuración (guardado atómico de la Fase A) y responde el turno. El manejador espera con una variable de condición sobre `CLOCK_MONOTONIC` y un plazo de 2 s; si vence, responde 503.
+3. **El hash se calcula en el hilo HTTP, fuera del mutex:** `crypt` SHA-512 es lento a propósito (5000 rondas por defecto) y no debe frenar el lazo ni el `SYS` de 1 s. Por eso `config` pasó a `crypt_r` (`crypt` devuelve un búfer estático que dos hilos podrían pisar; lo prueba `pu15_verificacion_concurrente`).
+4. **Métricas:** `metrics.c` guarda estado estático, así que solo lo llama el lazo. `/api/diagnostico` pide métricas nuevas por el mismo `eventfd` cuando las que hay tienen más de 2 s.
+5. **Modo comprobado dos veces:** el manejador responde 409 si el modo no es el del endpoint antes de leer el cuerpo, y el lazo vuelve a comprobar el modo al aplicar (`modo_requerido`). Así, si dos navegadores envían el bring-up a la vez, el segundo recibe 409, y un factory reset ocurrido mientras se procesaba un ajuste no aplica ese ajuste sobre un equipo que volvió al bring-up.
+
+### 7.3 Seguridad del formulario
+
+No hay sesión ni cookies: `POST /api/ajustes` lleva la contraseña en cada envío (RF-32), lo que elimina el robo de sesión y la mitad de los problemas de CSRF. Las capas, en el orden en que se aplican:
+
+| Capa | Qué impide |
+|---|---|
+| Rechazo de cualquier `Transfer-Encoding` (400) y exigencia de `Content-Length` (411) | Un único encuadre del cuerpo: sin contrabando de peticiones (`chunked` + `Content-Length`) y con el límite comprobado antes de leer |
+| `Origin` distinto de `Host` → 403 | CSRF desde otra página abierta en el navegador del administrador. Si no viene `Origin` se acepta: los navegadores lo envían en los POST entre orígenes, `curl` no |
+| Solo `application/x-www-form-urlencoded` (415) | Cuerpos que el decodificador no espera |
+| Cuerpo ≤ 4 KiB (413), ≤ 16 campos, sin `%00`, sin claves repetidas ni desconocidas (400) | Agotar memoria, confusión de parámetros y campos inyectados |
+| Validación de todos los campos con un motivo por campo (422) | Configuración inválida guardada (RF-42, PB-02) |
+| Contraseña verificada antes de validar el resto; 5 fallos seguidos → bloqueo de 30 s (429 con `Retry-After`) | Probar contraseñas por fuerza bruta |
+| La contraseña solo en el cuerpo del POST; búferes borrados con `explicit_bzero`; `admin_hash` nunca en una respuesta | Que la contraseña quede en la URL, en registros o en memoria más tiempo del necesario |
+| CSP `default-src 'self'` sin código en línea, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, sin CORS, `no-store` en la API | Inyección de scripts, *clickjacking*, lectura de la API desde otro origen y respuestas en caché |
+| JSON que escapa `"`, `\`, controles y `< > &` | Que un nombre de gabinete se interprete como HTML o rompa el JSON |
+
+### 7.4 Hora del navegador
+
+La Raspberry Pi Zero 2 W no tiene RTC con batería: tras un corte, el reloj arranca en la fecha de la imagen hasta que haya NTP, y en el bring-up puede no haber Internet. Por eso las páginas envían `hora_navegador` (segundos desde la época) en cada POST. `envmond` solo ajusta el reloj si **el reloj del sistema marca antes de 2026-01-01** (`LOGGER_HORA_MINIMA`) **y la hora recibida es posterior**; en cualquier otro caso la ignora. Así un navegador con la hora mal puesta no puede retrasar un reloj que ya es bueno. Lo hace el hilo del lazo con `clock_settime`, y para eso la unidad tiene `CAP_SYS_TIME`: es, junto con `CAP_NET_BIND_SERVICE` (puerto 80), una de las dos únicas capacidades del servicio (decisión de Mateo). Las filas registradas antes del ajuste quedan con `hora_ok = 0` (Fase A).
+
+### 7.5 Análisis de RF-46 con la Raspberry Pi Zero 2 W
+
+RF-46 pide una dirección de bring-up fija y conocida de antemano, y PB-06 la prueba desde un computador que nunca se conectó al equipo, **sin configurar nada en él**. Las opciones de `requerimientos.md` §6 eran de la Duo S (red USB con IP fija, Ethernet directa). La Zero 2 W cambia el análisis: **no tiene Ethernet** y tiene un solo micro-USB de datos (OTG) además del de alimentación.
+
+| Opción | A favor | En contra |
+|---|---|---|
+| a) **Punto de acceso Wi-Fi propio** en bring-up (p. ej. `envmon-XXXX`) con IP fija y DHCP para el cliente | Funciona con cualquier computador o celular con Wi-Fi, sin drivers ni IP manual; la dirección (p. ej. `http://192.168.4.1`) va en la etiqueta | Hay que configurar el AP en Raspberry Pi OS (NetworkManager o `hostapd` + `dnsmasq`) y apagarlo o mantenerlo tras el bring-up; sin Internet en ese modo, así que no hay NTP (por eso §7.4) |
+| b) **Red por USB** (*gadget* Ethernet con `dtoverlay=dwc2`) con IP fija | No depende de radio; misma idea que la red USB de la Duo S | Windows no siempre reconoce el *gadget* RNDIS/ECM sin instalar un driver, lo que choca con PB-06; obliga a usar el puerto de datos y alimentar desde el PC |
+| c) DHCP del router + mDNS (`envmon.local`) | Sin red propia | Para unirse al Wi-Fi del router el equipo ya necesita el SSID y la contraseña, que es justo lo que no tiene en el bring-up; descarta RF-46 |
+| d) Ethernet directa | — | No hay puerto Ethernet sin un adaptador USB |
+
+**Recomendación (pendiente de decidir con Andrew en PI-01 y probar en PB-06):** a) punto de acceso propio en bring-up. Es la única que cumple PB-06 en Windows y Linux sin configurar nada. Abre una pregunta que el formulario actual no cubre: **cómo pasa el equipo a la red del gabinete después del bring-up** (mantener el AP siempre, o agregar SSID y contraseña de Wi-Fi a la configuración, lo que cambiaría RF-41 e `interfaces.md` §3). `envmond` no depende de esa decisión: escucha en todas las interfaces.
+
+## 8. Preguntas probables del profesor
 
 1. **¿Qué pasa si se va la luz mientras se guarda la configuración?** Queda la anterior o la nueva, completa, nunca una mezcla: se escribe un temporal, se sincroniza y se renombra de forma atómica. PU-07 lo prueba fallando en cada paso y PB-04 con cortes reales.
 2. **¿Por qué la alarma necesita 5 lecturas y no una?** Para no alarmar por una lectura aislada o por ruido; con `ENV` cada 3 s son unos 12 a 15 s. La histéresis evita que la alarma parpadee cuando el valor queda justo en el límite.
@@ -203,7 +258,15 @@ El diseño de la Fase B no cambia con la placa: systemd, usuario `envmon`, `Prot
 9. **¿Qué pasa si `envmond` se cae?** systemd lo reinicia en 1 s (`Restart=always`, sin límite de reinicios). Mientras tanto, el STM32 sigue midiendo y, a los 5 s sin `SYS`, muestra "sin Linux" (RF-06). PI-07 lo verifica con `kill -9`.
 10. **¿Cómo probaron todo sin la placa?** `socat` crea un par de pseudoterminales; `envmond` abre uno y un STM32 simulado en C abre el otro. Con el reloj real se comprueban bring-up, `SYS,1`, la alarma tras 5 lecturas, los contadores, el reset con `ACK` y `SYS,3` durante 2 s, y el arranque con `reset.pending`, también bajo Valgrind.
 
-## 8. Pendientes y limitaciones conocidas
+**Fase C:**
+
+11. **¿Por qué no usan sesiones con cookie para los ajustes?** Porque con la contraseña en cada envío no hay sesión que robar ni que expirar, y RF-32 solo pide una página protegida. A cambio se limitan los intentos: 5 fallos seguidos bloquean 30 s.
+12. **¿Qué pasa si dos personas guardan ajustes a la vez?** Los dos hilos HTTP calculan su hash en paralelo, pero el buzón del puente tiene una posición: el lazo aplica un pedido y luego el otro, cada uno con guardado atómico. Gana el último y ninguno queda a medias.
+13. **¿Por qué rechazan `Transfer-Encoding`?** Si una petición trae `Content-Length` y `chunked` a la vez, un proxy y el servidor pueden cortar el cuerpo en lugares distintos (contrabando de peticiones). CivetWeb da prioridad a `chunked`, y la corrección está en un commit que no compila (§7.1). Como el formulario siempre cabe en 4 KiB con `Content-Length`, lo más simple es aceptar solo eso.
+14. **¿La contraseña viaja cifrada?** No: sin TLS viaja en claro por la red local. Es una limitación conocida (§9); TLS exigiría certificados en un equipo sin nombre de dominio y compilar CivetWeb con OpenSSL.
+15. **¿Cómo se comprobó que las pruebas de la web sirven?** Con mutación: se inyectaron a propósito fallos de seguridad (aceptar ajustes sin verificar la contraseña, quitar el bloqueo, no escapar el nombre, permitir el bring-up en modo normal) y se comprobó que las pruebas fallan con cada uno.
+
+## 9. Pendientes y limitaciones conocidas
 
 - **"Sin datos" momentáneo** con una trama perdida (§2.2): pendiente de acordar con Andrew un umbral de ~7 s.
 - La **verificación formal** de PU-07, PU-09, PU-11, PU-13, PU-14 y PU-15 corresponde a Juan Fernando (la de PU-07, PU-09, PU-13 y PU-14 se le reasignó el 2026-11-27 por disponibilidad de Andrew). Las pruebas de esta fase son de desarrollo.
@@ -213,3 +276,15 @@ El diseño de la Fase B no cambia con la placa: systemd, usuario `envmon`, `Prot
 - **Cambio de SBC:** `arquitectura.md` §3, `hardware/` y las secciones 1 a 5 de `linux/README.md` todavía describen la Milk-V; se actualizarán en un PR aparte de documentación, después de acordarlo con Andrew.
 - **Fase B:** la instalación con systemd, los permisos bajo `ProtectSystem=strict` y el reinicio tras `kill -9` (PI-07) no se ejecutaron en este equipo por falta de `sudo`; se prueban en la Raspberry Pi Zero 2 W.
 - La verificación formal de PU-12 corresponde a Juan Fernando; la integración en host (`make integracion`) es una prueba de desarrollo y no reemplaza PI-03, PI-04, PF-02 ni PF-03 sobre hardware.
+- **Fase C, limitaciones conocidas:**
+  - **Sin TLS:** la contraseña de ajustes viaja en claro por la red local.
+  - **El bloqueo de intentos es global, no por IP:** quien esté en la red puede bloquear 30 s al administrador fallando 5 veces. Se eligió así porque con el punto de acceso o NAT las IP no identifican a nadie y un límite por IP se evade cambiando de IP.
+  - **`Origin` ausente se acepta:** protege contra CSRF desde un navegador, no contra un programa en la red local (para eso está la contraseña).
+  - **Un 503 no garantiza que no se aplicó:** si el lazo ya tomó el pedido cuando vence el plazo de 2 s, lo aplica igual y la respuesta se descarta. La página debe volver a leer `/api/config`.
+  - **Dos hilos HTTP:** con más de dos peticiones simultáneas las demás esperan en la cola (8 conexiones); sin *keep-alive*.
+  - **CivetWeb en un commit de desarrollo**, no en una release; hay que actualizarlo cuando se publique la corrección de `chunked` + `Content-Length`.
+  - **Hora del navegador:** solo corrige un reloj anterior a 2026-01-01; un reloj adelantado o atrasado pero posterior a esa fecha no se corrige sin NTP.
+  - **RF-61:** `proceso` vale `"desconocido"` para los sockets de otros usuarios (`interfaces.md` §2bis).
+  - **`index.html` es provisional:** lo reemplazan las vistas de consulta y diagnóstico de Juan Fernando, que dependen del contrato §2bis (pendiente de su aprobación).
+  - **RF-46:** falta decidir el acceso al bring-up (§7.5) y cómo se une el equipo a la red después.
+  - Las pruebas de la web en host (`make integracion`, casos F y G) son de desarrollo; PI-14, PB-02, PB-03 y PB-06 se verifican formalmente en la placa.
