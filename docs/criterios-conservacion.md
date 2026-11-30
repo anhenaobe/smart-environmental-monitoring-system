@@ -54,7 +54,7 @@ El manual Aosong DHT11 V1.3 (2017) indica alimentación 3,3–5,5 V, un periodo 
 ## 5. Instalación y validación
 
 - Colocar el **elemento sensible** del DHT11 en el volumen del aire que rodea los documentos, a altura representativa, por encima del suelo, sin tocar los objetos; alejado de puertas, ventanas, aire acondicionado, calefacción o condensación.
-- Mantener Milk-V y STM32 fuera del gabinete o térmicamente aisladas de la sonda, pues podrían introducir calentamiento local (RNF-06, PS-03).
+- Mantener la Raspberry Pi y el STM32 fuera del gabinete o térmicamente aisladas de la sonda, pues podrían introducir calentamiento local (RNF-06, PS-03).
 - Anotar gabinete, posición del sensor, hora de instalación y fecha de última comparación con termohigrómetro (PS-02). Revisar calibración conforme al fabricante.
 - Una sola sonda **no garantiza uniformidad espacial**: para afirmar representación de todo el gabinete o de varios compartimentos se necesitarían medidas adicionales.
 - NEDCC 2.2 recomienda alrededor de **3 meses por ubicación** cuando se utiliza un monitor limitado para construir un perfil, y **un año** de datos antes de cambios sustanciales en edificios. La demostración del curso y las 24 h de PS-01 **no sustituyen** esas escalas.
@@ -62,7 +62,7 @@ El manual Aosong DHT11 V1.3 (2017) indica alimentación 3,3–5,5 V, un periodo 
 ## 6. Demostración reproducible en clase
 
 1. Disponer una caja o gabinete con documentos de prueba; colocar el sensor correctamente y separar placas de la zona de medición.
-2. Comprobar el intercambio UART STM32–Milk-V, mediciones válidas y contraste con un instrumento de referencia.
+2. Comprobar el intercambio UART STM32–Raspberry Pi Zero W, mediciones válidas y contraste con un instrumento de referencia.
 3. Configurar el perfil 18–22 °C / 35–50 % HR, o mover **temporalmente y de forma explícita** un umbral para poder demostrar una alarma en el ambiente real.
 4. Abrir la puerta u ocasionar otra perturbación controlada sin dañar los documentos; registrar valores observados, tiempos de alarma y recuperación, y el historial en Linux.
 5. Verificar que el dashboard comunica una **desviación ambiental** y no un diagnóstico de deterioro.

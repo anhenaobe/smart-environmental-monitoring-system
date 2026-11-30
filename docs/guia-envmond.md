@@ -6,7 +6,7 @@ Esta guía explica **qué hace** el servicio Linux `envmond`, **por qué** está
 
 ## 1. Qué es `envmond` en una frase
 
-Un único proceso en C que corre en la SBC (**Raspberry Pi Zero 2 W** con Raspberry Pi OS; reemplaza a la Milk-V Duo S, que se perdió), con un hilo de servicio (más dos hilos HTTP de CivetWeb, §6.1 y §7): lee las tramas del STM32 por UART, valida cada medición, decide si hay alarma, guarda el historial agregado en la microSD, guarda la configuración del bring-up y la sirve por web.
+Un único proceso en C que corre en la SBC (**Raspberry Pi Zero W Rev 1.1** con Raspberry Pi OS de 32 bits: ARMv6 de 32 bits hard-float, un núcleo a 1 GHz y 512 MB; reemplaza a la Milk-V Duo S, que se perdió), con un hilo de servicio (más dos hilos HTTP de CivetWeb, §6.1 y §7): lee las tramas del STM32 por UART, valida cada medición, decide si hay alarma, guarda el historial agregado en la microSD, guarda la configuración del bring-up y la sirve por web.
 
 ## 2. Módulos
 
@@ -90,7 +90,7 @@ inicio_utc,hora_ok,n_validas,temp_prom,temp_min,temp_max,hr_prom,hr_min,hr_max
 
 - **Rotación diaria (RF-22, PU-11):** el nombre del archivo es la fecha **local** del inicio del intervalo (`AAAA-MM-DD.csv`); al cambiar el día se escribe en otro archivo, sin renombrar nada.
 - **Retención:** al arrancar y cada vez que cambia el día local se borran los CSV anteriores a los últimos N días (el día actual cuenta como uno). Con 7 quedan hoy y los 6 anteriores. No toca otros archivos ni fechas futuras.
-- **Hora no válida:** si el reloj marca antes del 2026-01-01 (la Pi Zero 2 W no tiene reloj de tiempo real con batería), la fila lleva `hora_ok = 0` y va a un archivo con esa fecha, por ejemplo `1970-01-01.csv`. **La retención no borra los archivos con fecha anterior a 2026-01-01** (decisión de Mateo): se conservan como evidencia y los elimina el factory reset. Si el reloj retrocede, se cierra el intervalo en curso y se abre uno nuevo.
+- **Hora no válida:** si el reloj marca antes del 2026-01-01 (la Pi Zero W no tiene reloj de tiempo real), la fila lleva `hora_ok = 0` y va a un archivo con esa fecha, por ejemplo `1970-01-01.csv`. **La retención no borra los archivos con fecha anterior a 2026-01-01** (decisión de Mateo): se conservan como evidencia y los elimina el factory reset. Si el reloj retrocede, se cierra el intervalo en curso y se abre uno nuevo.
 - **Escrituras (RNF-08):** una sola `write` + `fsync` por intervalo, es decir, como máximo una por minuto. Ante un corte se pierde como máximo el intervalo en curso; si quedó una fila a medias, la siguiente empieza en una línea nueva.
 
 ## 3. Flujo de una medición, de la UART a la web
@@ -150,7 +150,7 @@ reset_completar(dir_config, dir_datos, ops);       /* historial -> config -> mar
 | Validación que devuelve un motivo por campo | Devolver solo el primer error | RF-42: el error se muestra junto al campo; el usuario corrige todo de una vez |
 | `config.tmp` + `fsync` + `rename` + `fsync(dir)` | Escribir en sitio; SQLite | Es el mecanismo mínimo que garantiza viejo-o-nuevo; SQLite agrega una dependencia |
 | Operaciones de archivo inyectables | Probar solo con cortes físicos | Permite fallar en cada paso exacto y de forma repetible (PU-07) |
-| `crypt()` SHA-512 con sal de `getrandom` | bcrypt/argon2 con biblioteca externa; SHA-256 sin sal | Viene con la libc (`libcrypt`), tiene sal y miles de rondas; una biblioteca sería otra dependencia en RISC-V |
+| `crypt()` SHA-512 con sal de `getrandom` | bcrypt/argon2 con biblioteca externa; SHA-256 sin sal | Viene con la libc (`libcrypt`), tiene sal y miles de rondas; una biblioteca sería otra dependencia que compilar en la placa |
 | Alarma con reloj inyectado | Leer `time()` dentro del módulo | Pruebas deterministas de 5 s, 5 lecturas y minutos sin dormir |
 | Agregación por tiempo | Cada 20 tramas | Con tramas perdidas un conteo fijo estiraría el intervalo |
 | CSV por día con fecha local | Un archivo único; base de datos | Rotación y retención = borrar archivos; legible con cualquier editor |
@@ -177,18 +177,22 @@ En el manual `systemd.exec(5)` de systemd 257 (el instalado en el equipo de desa
   - `envmond.tmpfiles` (`d /etc/envmon 0750 envmon envmon -`) pone el dueño; `tmpfiles.d(5)` dice que `d` ajusta modo y dueño;
   - `ReadWritePaths=/etc/envmon /var/lib/envmon` lo deja explícito.
 - `systemd-analyze verify` sobre la unidad no reporta directivas desconocidas.
-- **Pendiente en la Raspberry Pi Zero 2 W** (sin `sudo` en el equipo de desarrollo no se pudo instalar): `systemctl start envmond`, comprobar con `ls -l` el dueño de ambos directorios, guardar una configuración, ejecutar un factory reset y hacer `kill -9` (PI-07).
+- **En la Raspberry Pi Zero W** (en el equipo de desarrollo no había `sudo`): Andrew instaló la unidad de sistema de la Fase B con rutas de banco; arrancó sola tras reiniciar la Pi, se comprobó `ProtectSystem=strict` con escritura en esas rutas y, tras `SIGKILL`, reabrió PL011 en 2.792 ms y conservó el histórico ([tests/evidencias/zero-w-armv6.md](../tests/evidencias/zero-w-armv6.md)). **Pendiente:** instalar la Fase C con las rutas definitivas (`/etc/envmon`, `/var/lib/envmon`) y la verificación formal de PI-07.
 
-### 6.3 UART en la Raspberry Pi Zero 2 W
+### 6.3 UART en la Raspberry Pi Zero W
 
-`envmond` abre por defecto `/dev/serial0`, el enlace que Raspberry Pi OS crea hacia la **UART principal** (GPIO14 = TX, pin 8; GPIO15 = RX, pin 10; 3,3 V). En la Zero 2 W el PL011 completo (`ttyAMA0`) lo usa el Bluetooth y a los pines le queda la mini-UART (`ttyS0`), cuya velocidad depende del reloj del núcleo. Para el enlace con el STM32 hay que dejar el PL011 en los pines y sin consola:
+`envmond` abre por defecto `/dev/serial0`, el enlace que Raspberry Pi OS crea hacia la **UART principal** (GPIO14 = TX, pin 8; GPIO15 = RX, pin 10; 3,3 V). En la Zero W el PL011 completo (`ttyAMA0`) lo usa el Bluetooth y a los pines le queda la mini-UART (`ttyS0`), cuya velocidad depende del reloj del núcleo. Para el enlace con el STM32 hay que dejar el PL011 en los pines y sin consola:
 
-1. En `/boot/firmware/config.txt` (o `/boot/config.txt` en imágenes antiguas): `enable_uart=1` y `dtoverlay=disable-bt`; después, `systemctl disable hciuart`.
-2. Quitar `console=serial0,115200` de `/boot/firmware/cmdline.txt`; con `raspi-config` → *Interface Options* → *Serial Port*: consola por serie **No**, hardware serie **Sí**.
+1. Respaldar `/boot/firmware/config.txt` y `/boot/firmware/cmdline.txt` y asegurar el acceso por red (SSH por Wi-Fi) antes de cambiar el arranque. En `config.txt` (o `/boot/config.txt` en imágenes antiguas): `enable_uart=1`, `uart_2ndstage=0` y `dtoverlay=disable-bt` (el overlay desactiva el Bluetooth); después, `systemctl disable hciuart`.
+2. Quitar `console=serial0,115200` de `/boot/firmware/cmdline.txt` y conservar `console=tty1`; con `raspi-config` → *Interface Options* → *Serial Port*: consola por serie **No**, hardware serie **Sí**.
 3. Reiniciar y comprobar que `ls -l /dev/serial0` apunta a `ttyAMA0`, que `/proc/cmdline` no tiene `console=serial0` y que no hay un `serial-getty@ttyAMA0` activo.
 4. El dispositivo pertenece al grupo `dialout`, el mismo de la unidad (`SupplementaryGroups=dialout`).
 
-El diseño de la Fase B no cambia con la placa: systemd, usuario `envmon`, `ProtectSystem=strict` y CivetWeb con hilos.
+Así quedó el banco de Andrew en la Zero W: `/dev/serial0 → /dev/ttyAMA0`, GPIO14/15 en `TXD0`/`RXD0`, 115200 8N1 y `root:dialout` `0660` ([linux/README.md §6](../linux/README.md#6-servicio-envmond-compilación-pruebas-e-instalación)).
+
+El diseño de la Fase B no cambia con la placa: systemd, usuario `envmon`, `ProtectSystem=strict` y CivetWeb con hilos. Se compila de forma nativa en la Pi con `gcc` (`make -C linux all CC=gcc`); el resultado es un ELF32 ARM EABI5, ARMv6, hard-float.
+
+**Un solo núcleo.** Nada del diseño supone varios núcleos: el hilo de servicio pasa casi todo el tiempo bloqueado en `poll` y los hilos de CivetWeb solo trabajan cuando llega una petición. Las mediciones de Andrew en la Zero W con la Fase B dan una CPU media de 0,14 % y un RSS máximo de 1,5 MiB en 1 h ([tests/evidencias/zero-w-armv6.md](../tests/evidencias/zero-w-armv6.md)); la Fase C pasó la integración 83/83 en la placa, pero su consumo no se midió allí. Con un núcleo, el hash de §7.2 comparte la CPU con el lazo en vez de correr en paralelo: no lo bloquea (no hay mutex de por medio y el planificador del kernel reparte el tiempo), pero mientras dura el hash el lazo espera su turno de CPU. Ese retraso no se midió en la placa; el margen es amplio, porque el STM32 solo declara a Linux ausente tras más de 5 s sin `SYS`.
 
 ## 7. Fase C: la web dentro de `envmond`
 
@@ -227,11 +231,11 @@ No hay sesión ni cookies: `POST /api/ajustes` lleva la contraseña en cada env�
 
 ### 7.4 Hora del navegador
 
-La Raspberry Pi Zero 2 W no tiene RTC con batería: tras un corte, el reloj arranca en la fecha de la imagen hasta que haya NTP, y en el bring-up puede no haber Internet. Por eso las páginas envían `hora_navegador` (segundos desde la época) en cada POST. `envmond` solo ajusta el reloj si **el reloj del sistema marca antes de 2026-01-01** (`LOGGER_HORA_MINIMA`) **y la hora recibida es posterior**; en cualquier otro caso la ignora. Así un navegador con la hora mal puesta no puede retrasar un reloj que ya es bueno. Lo hace el hilo del lazo con `clock_settime`, y para eso la unidad tiene `CAP_SYS_TIME`: es, junto con `CAP_NET_BIND_SERVICE` (puerto 80), una de las dos únicas capacidades del servicio (decisión de Mateo). Las filas registradas antes del ajuste quedan con `hora_ok = 0` (Fase A).
+La Raspberry Pi Zero W no tiene RTC: tras un corte, el reloj arranca en la fecha de la imagen hasta que haya NTP, y en el bring-up puede no haber Internet. Por eso las páginas envían `hora_navegador` (segundos desde la época) en cada POST. `envmond` solo ajusta el reloj si **el reloj del sistema marca antes de 2026-01-01** (`LOGGER_HORA_MINIMA`) **y la hora recibida es posterior**; en cualquier otro caso la ignora. Así un navegador con la hora mal puesta no puede retrasar un reloj que ya es bueno. Lo hace el hilo del lazo con `clock_settime`, y para eso la unidad tiene `CAP_SYS_TIME`: es, junto con `CAP_NET_BIND_SERVICE` (puerto 80), una de las dos únicas capacidades del servicio (decisión de Mateo). Las filas registradas antes del ajuste quedan con `hora_ok = 0` (Fase A).
 
-### 7.5 Análisis de RF-46 con la Raspberry Pi Zero 2 W
+### 7.5 Análisis de RF-46 con la Raspberry Pi Zero W
 
-RF-46 pide una dirección de bring-up fija y conocida de antemano, y PB-06 la prueba desde un computador que nunca se conectó al equipo, **sin configurar nada en él**. Las opciones de `requerimientos.md` §6 eran de la Duo S (red USB con IP fija, Ethernet directa). La Zero 2 W cambia el análisis: **no tiene Ethernet** y tiene un solo micro-USB de datos (OTG) además del de alimentación.
+RF-46 pide una dirección de bring-up fija y conocida de antemano, y PB-06 la prueba desde un computador que nunca se conectó al equipo, **sin configurar nada en él**. Las opciones de `requerimientos.md` §6 eran de la Duo S (red USB con IP fija, Ethernet directa). La Zero W cambia el análisis: **no tiene Ethernet** y tiene un solo micro-USB de datos (OTG) además del de alimentación.
 
 | Opción | A favor | En contra |
 |---|---|---|
@@ -310,9 +314,9 @@ Las comprobaciones del caso F de la integración vigilan estas reglas:
 - La **verificación formal** de PU-07, PU-09, PU-11, PU-13, PU-14 y PU-15 corresponde a Juan Fernando (la de PU-07, PU-09, PU-13 y PU-14 se le reasignó el 2026-11-27 por disponibilidad de Andrew). Las pruebas de esta fase son de desarrollo.
 - Los archivos sin hora válida no tienen retención: si el equipo funciona mucho tiempo sin NTP ni hora del navegador, crecen sin límite (unos 86 kB por día con intervalo de 60 s).
 - Falta confirmar en Raspberry Pi OS que `libcrypt` admite `$6$`.
-- **Fase B:** la UART por defecto es `/dev/serial0` (Pi Zero 2 W); se cambia con `--uart` o con `systemctl edit envmond` (`Environment=ENVMOND_UART=…`). Requiere la configuración de §6.3.
-- **Cambio de SBC:** `arquitectura.md` §3, `hardware/` y las secciones 1 a 5 de `linux/README.md` todavía describen la Milk-V; se actualizarán en un PR aparte de documentación, después de acordarlo con Andrew.
-- **Fase B:** la instalación con systemd, los permisos bajo `ProtectSystem=strict` y el reinicio tras `kill -9` (PI-07) no se ejecutaron en este equipo por falta de `sudo`; se prueban en la Raspberry Pi Zero 2 W.
+- **Fase B:** la UART por defecto es `/dev/serial0` (Pi Zero W); se cambia con `--uart` o con `systemctl edit envmond` (`Environment=ENVMOND_UART=…`). Requiere la configuración de §6.3.
+- **Cambio de SBC:** la placa final es la Raspberry Pi Zero W (decisión del equipo, 2026-11-30); `arquitectura.md`, `hardware/` y `linux/README.md` ya la describen.
+- **Fase B:** la instalación con systemd, los permisos bajo `ProtectSystem=strict` y el reinicio tras `kill -9` (PI-07) no se ejecutaron en este equipo por falta de `sudo`; Andrew probó la unidad de la Fase B en la Raspberry Pi Zero W con rutas de banco (§6.2) y la verificación formal queda para la sesión de banco.
 - La verificación formal de PU-12 corresponde a Juan Fernando; la integración en host (`make integracion`) es una prueba de desarrollo y no reemplaza PI-03, PI-04, PF-02 ni PF-03 sobre hardware.
 - **Fase C, limitaciones conocidas:**
   - **Sin TLS:** la contraseña de ajustes viaja en claro por la red local.

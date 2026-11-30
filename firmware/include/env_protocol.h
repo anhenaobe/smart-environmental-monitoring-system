@@ -17,7 +17,9 @@ size_t env_parse(const char *raw, size_t len, char *payload, size_t cap);
 void env_rx_init(env_rx_t *rx);
 /* One byte in; positive result means a validated payload is ready. */
 size_t env_rx_byte(env_rx_t *rx, char byte, char *payload, size_t cap);
-/* Temperature/relative humidity from SHT31 raw values, in centi-units. */
+/* Legacy SHT31 raw-value conversions (-45 + 175*raw/65535 and CRC-8), in
+ * centi-units. The DHT11 firmware does not use them (see env_dht11.h); only
+ * tests/test_protocol.c calls them. */
 int32_t env_temp_centi(uint16_t raw);
 uint16_t env_humidity_centi(uint16_t raw);
 uint8_t env_sht_crc8(const uint8_t *data, size_t len);

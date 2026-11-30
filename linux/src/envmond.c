@@ -33,7 +33,7 @@
 #define REABRIR_UART_MS 5000
 #define REINTENTAR_HTTP_MS 10000
 
-/* Raspberry Pi Zero 2 W: enlace a la UART principal (PL011 con dtoverlay=disable-bt). */
+/* Raspberry Pi Zero W: enlace a la UART principal (PL011 con dtoverlay=disable-bt). */
 static const char *const UART_DEFECTO = "/dev/serial0";
 static const char *const CONFIG_DEFECTO = "/etc/envmon";
 static const char *const DATOS_DEFECTO = "/var/lib/envmon";
@@ -106,8 +106,8 @@ static void recolectar_metricas(puente_t *p) {
     puente_poner_metricas(p, &m, propio, ahora_ms());
 }
 
-/* Hora del navegador (decision de Mateo): la Pi Zero 2 W no tiene RTC con
- * bateria y con el bring-up por punto de acceso no hay NTP. Solo si el reloj
+/* Hora del navegador (decision de Mateo): la Pi Zero W no tiene RTC y con
+ * el bring-up por punto de acceso no hay NTP. Solo si el reloj
  * marca antes de 2026-01-01 y la hora recibida es posterior (CAP_SYS_TIME). */
 static void ajustar_hora(bool hay, time_t hora) {
     if (!hay || time(NULL) >= LOGGER_HORA_MINIMA || hora < LOGGER_HORA_MINIMA) return;

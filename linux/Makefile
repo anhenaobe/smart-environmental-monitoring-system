@@ -1,4 +1,4 @@
-# Native on Linux PC or Duo S, or supply an ABI-compatible cross compiler as CC.
+# Native on a Linux PC or on the Raspberry Pi Zero W (gcc), or supply an ABI-compatible cross compiler as CC.
 CC ?= cc
 CPPFLAGS ?=
 CFLAGS ?= -std=gnu11 -O2 -Wall -Wextra -Werror
@@ -33,7 +33,7 @@ PUENTE_TARGET = tests/test_puente
 .PHONY: all host envmond-bin install integracion integracion-valgrind integracion-larga clean check test valgrind test_parser test_config test_alarm test_logger test_uart test_reset test_servicio test_web test_puente
 
 # Servicio envmond (Fase B). El mismo Makefile compila en el host x86
-# ("make host") y en la Raspberry Pi Zero 2 W, o con CC=<compilador cruzado aarch64>.
+# ("make host") y de forma nativa en la Raspberry Pi Zero W (ARMv6 hard-float, CC=gcc).
 ENVMOND_SRC = src/envmond.c src/servicio.c src/uart.c src/config.c src/alarm.c \
               src/logger.c src/parser.c src/reset.c src/http.c src/puente.c \
               src/web.c src/metrics.c

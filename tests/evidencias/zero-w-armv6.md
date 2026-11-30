@@ -1,6 +1,6 @@
 # Banco Raspberry Pi Zero W ARMv6
 
-Ensayos de desarrollo del 27 al 29 de noviembre de 2026. El banco usó Raspberry Pi Zero W Rev 1.1 con Raspberry Pi OS 13 de 32 bits, kernel `6.18.50+rpt-rpi-v6`, GCC 14.2.0 y NUCLEO-L432KC. El diseño conserva la Zero 2 W como SBC de destino. [Cableado](../../hardware/README.md) · [Arranque y PL011](../../linux/README.md#6-servicio-envmond-compilación-pruebas-e-instalación)
+Ensayos de desarrollo del 27 al 29 de noviembre de 2026. El banco usó Raspberry Pi Zero W Rev 1.1 con Raspberry Pi OS 13 de 32 bits, kernel `6.18.50+rpt-rpi-v6`, GCC 14.2.0 y NUCLEO-L432KC. La Raspberry Pi Zero W de este banco es la placa final del proyecto (decisión del equipo, 2026-11-30). [Cableado](../../hardware/README.md) · [Arranque y PL011](../../linux/README.md#6-servicio-envmond-compilación-pruebas-e-instalación)
 
 ## Revisiones probadas
 

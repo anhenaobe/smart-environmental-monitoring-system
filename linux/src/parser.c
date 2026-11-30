@@ -1,5 +1,5 @@
 /*
- * Parser de tramas UART STM32 -> Milk-V (docs/protocolo-uart.md v0.2).
+ * Parser de tramas UART STM32 -> Raspberry Pi Zero W (docs/protocolo-uart.md v0.2).
  *
  * Encuadre propio en lugar de reutilizar firmware/src/env_protocol.c:
  * env_parse() devuelve 0 tanto por checksum malo como por formato invalido y

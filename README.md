@@ -58,7 +58,7 @@ hardware/   Conexionado, lista de materiales, fotos y carcasa
 
 | Integrante | Rol |
 |---|---|
-| Andrew | Firmware STM32, bring-up físico de Raspberry Pi Zero 2 W, cableado, alimentación, montaje y pruebas de hardware |
+| Andrew | Firmware STM32, bring-up físico de Raspberry Pi Zero W, cableado, alimentación, montaje y pruebas de hardware |
 | Mateo | Servicio Linux `envmond` (UART, datos, alarmas, reset, HTTP/API y páginas de configuración), vistas web (inicio, historial y diagnóstico), manual de usuario, matriz e IA |
 | Juan Fernando | Carcasa y video (con Andrew) |
 
@@ -81,4 +81,4 @@ Ver [la guía de bring-up](docs/bringup-v0.md), [firmware/](firmware/) y [linux/
 
 ## Estado
 
-El diseño prevé una Raspberry Pi Zero 2 W. Las pruebas de banco usaron una Raspberry Pi Zero W Rev 1.1 de 32 bits y una NUCLEO-L432KC. [Ensayos y revisiones probadas](tests/evidencias/zero-w-armv6.md) · [Decisiones abiertas](docs/requerimientos.md#6-decisiones-abiertas)
+La placa final es la Raspberry Pi Zero W Rev 1.1 (ARMv6, Raspberry Pi OS de 32 bits, Wi-Fi de 2,4 GHz, sin Ethernet), con una NUCLEO-L432KC. Las pruebas de banco se hicieron en esa misma placa. [Ensayos y revisiones probadas](tests/evidencias/zero-w-armv6.md) · [Decisiones abiertas](docs/requerimientos.md#6-decisiones-abiertas)

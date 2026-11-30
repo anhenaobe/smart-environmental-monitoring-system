@@ -1,13 +1,13 @@
-# Bring-up v0.2 · STM32 + Milk-V Duo S
+# Bring-up v0.3 · STM32 + Raspberry Pi Zero W
 
 **Objetivo:** dejar el subsistema de adquisición y el enlace bidireccional listos para ensayar en clase con cualquiera de las dos Nucleo. Los ensayos sobre host no demuestran que las placas, sus pines, el sensor ni las temporizaciones físicas funcionen. No integrar en `main` hasta revisión y evidencia.
 
 ## 1. Identificar las placas antes de energizar
 
 - STM32: comprobar referencia **NUCLEO-L432KC** o **NUCLEO-L412KB** impresa en la tarjeta y elegir exclusivamente su target. Estas instrucciones suponen Nucleo-32 con ST-LINK, no el MCU desnudo.
-- Milk-V: la evidencia de [uCuPViewer, 5/11/2026](https://github.com/anhenaobe/uCuPViewer/blob/737c89fece8e1244e8d76db4acdbf6a78dbf1f58/docs/debug/milkv_usb_diagnostico.md) identifica la placa real como `Linux duos 5.10.4-20240527-2+ riscv64`, Debian forky/sid, GCC 16.2.0-1, systemd y `cvi_pinmux`. No era la VM Debian 13. Revalidar imagen/arquitectura: no reinstalar ni modificar el proyecto anterior.
+- Raspberry Pi Zero W Rev 1.1: ARMv6 de 32 bits hard-float, un núcleo a 1 GHz, 512 MB, Raspberry Pi OS de 32 bits, Wi-Fi de 2,4 GHz, sin Ethernet y sin RTC. En el banco de Andrew: Raspberry Pi OS 13 de 32 bits, kernel `6.18.50+rpt-rpi-v6` y GCC 14.2.0 ([evidencia](../tests/evidencias/zero-w-armv6.md)). Comprobar con `uname -m` (`armv6l`) y `cat /etc/os-release`.
 - DHT11 a 3,3 V solo si la revisión lo admite, DATA PB5/D11 con pull-up a 3,3 V y GND común. Confirmar el pinout y la tensión del módulo; no conectar DATA a 5 V directamente.
-- Cablear con fuentes desconectadas, alimentación independiente y GND común, sin unir 3V3 ni 5V entre placas. UART TTL de 3,3 V, **no** RS-232. J4 de la Duo S utiliza 1,8 V: no utilizarlo.
+- Cablear con fuentes desconectadas, alimentación independiente y GND común, sin unir 3V3 ni 5V entre placas. UART TTL de 3,3 V, **no** RS-232. Cableado: pin físico 8 (GPIO14/TXD0) → PA10/D0, pin físico 10 (GPIO15/RXD0) ← PA9/D1 y pin físico 6 (GND) → GND, según [hardware/README.md](../hardware/README.md).
 
 ## 2. Compilar y verificar offline
 
@@ -23,24 +23,25 @@ pio run -d firmware -e nucleo_l412kb
 
 Los targets, pin DATA del DHT11, pinout y variantes especiales se detallan en [firmware/README.md](../firmware/README.md). Para pruebas físicas, cargar **solo** el binario de la placa identificada; primero modo sintético para aislar la UART del sensor. No instalar una variante de prueba como firmware final: utilizar el target normal al finalizar.
 
-## 3. Verificar primero la Milk-V (PI-01)
+## 3. Verificar primero la Raspberry Pi Zero W (PI-01)
 
-Desde una sesión Linux independiente (SSH o consola UART0 recuperada por Prolific, como en el proyecto anterior), copiar solamente el repositorio de este monitor a un directorio nuevo y ejecutar:
+Por SSH sobre Wi-Fi, copiar solamente el repositorio de este monitor a un directorio nuevo y ejecutar:
 
 ```sh
-sh linux/milkv_readonly_probe.sh
-make -C linux clean all
-file linux/uart_probe
+make -C linux clean all CC=gcc
+file linux/uart_probe        # ELF32 ARM EABI5, ARMv6, hard-float
 ```
 
-Consultar [linux/README.md](../linux/README.md) para identificar UART2, revisar dueño del dispositivo y pinmux, hacer loopback físico TX→RX **sin STM32 conectada**, y confirmar compilación nativa RISC-V. La UART2 por J3 11/13 es candidata, no un hecho verificado del kernel instalado. No modificar pinmux ni getty sin comprender el mapeo. No usar UART0 como puerto de datos.
+Configurar el PL011 en GPIO14/15 como en [linux/README.md §2 y §6](../linux/README.md): respaldar `config.txt` y `cmdline.txt` y asegurar el acceso por red; `enable_uart=1`, `uart_2ndstage=0` y `dtoverlay=disable-bt` en `/boot/firmware/config.txt`; retirar la consola serie de `cmdline.txt` y conservar `console=tty1`. Tras reiniciar, comprobar `/dev/serial0 → /dev/ttyAMA0` con `root:dialout` `0660`, revisar que nadie use el puerto y hacer el loopback físico entre los pines 8 y 10 **sin STM32 conectada** (linux/README.md §3).
+
+**Histórico: Milk-V Duo S.** Hasta el 2026-11-27 este paso se había preparado para una Milk-V Duo S (RISC-V, Debian `riscv64`): inventario con `linux/milkv_readonly_probe.sh`, UART2 candidata en J3 11/13 con `cvi_pinmux`, consola UART0 recuperada con un USB-TTL Prolific y J4 de 1,8 V sin usar. La placa se perdió ese día y se reemplazó por la Raspberry Pi Zero W; ese procedimiento ya no aplica.
 
 ## 4. Ensayos por etapas
 
 | Paso | Qué hace Andrew | Qué observar / guardar |
 |---|---|---|
 | PI-02 parcial | Programar target normal y alimentar STM32 con sensor; conectar UART al adaptador TTL 3,3 V separado de la consola de depuración | Cada 3 s `ENV,...,0` con lecturas plausibles; comparar contra termohigrómetro. `STA` al arranque y cada 10 s. |
-| PI-03 | Programar target sintético y conectar la UART dedicada ya verificada de Milk-V | 600 muestras ENV consecutivas a 1 Hz sin errores ni saltos, medir baudrate ±2 % con analizador. No almacenar mediciones ficticias en el servicio real. |
+| PI-03 | Programar target sintético y conectar la UART PL011 ya verificada de la Raspberry Pi Zero W | 600 muestras ENV consecutivas a 1 Hz sin errores ni saltos, medir baudrate ±2 % con analizador. No almacenar mediciones ficticias en el servicio real. |
 | PI-04 / PI-13 | Ejecutar el probe con SYS 0, 1, 2, 3 en sesiones distintas y observar LED | Patrones del §5 del protocolo, medir 1 Hz y 5 Hz ±10 %. |
 | PI-05 parcial | Volver al firmware físico; desconectar/reconectar sensor de modo controlado | En ≤4 s estado 1 con campos vacíos, luego retorno a estado 0 en ≤7 s y uptime sin reinicio. La parte HTTP exige envmond real. |
 | PI-12 parcial | Detener solo el probe; observar LED y TX con analizador/terminal pasiva | Ausencia de latido en ≤6 s, señalización sin Linux (si sensor sano), STM32 continúa ENV cada 3 s durante 2 min. Volver a lanzar probe. |

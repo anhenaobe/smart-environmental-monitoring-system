@@ -200,8 +200,9 @@ decodificador (`src/env_dht11.c`) no dependen de HAL.
    (con el cable DATA libre de cortos); observar `ENV` estado 1 y
    posterior regreso a 0. Registrar el tiempo, considerando el intervalo
    de 3 s y el tiempo de estabilización del propio sensor.
-5. Conectar UART dedicada de Milk-V sólo después de identificarla y
-   verificar cableado. Iniciar utilidad de prueba del lado SBC; comprobar
+5. Conectar la UART PL011 de la Raspberry Pi Zero W (GPIO14/15,
+   `/dev/serial0`) sólo después de configurarla y verificar el cableado
+   ([hardware/README.md](../hardware/README.md)). Iniciar utilidad de prueba del lado SBC; comprobar
    `SYS`, `STA` y `ENV` conforme al protocolo.
 6. Desconectar UART Linux (no alimentación MCU) y esperar >5 s; comprobar
    que continúa la medición y el LED da la señal de enlace interrumpido.
@@ -213,6 +214,6 @@ decodificador (`src/env_dht11.c`) no dependen de HAL.
 
 La compilación y pruebas unitarias no verifican el funcionamiento eléctrico:
 queda pendiente programar y ejecutar en ambas NUCLEO, comprobar DHT11,
-cableado Milk-V, formas de onda, reset real, precisión y prueba continua.
+cableado con la Raspberry Pi Zero W, formas de onda, reset real, precisión y prueba continua.
 Los resultados formales se registran en la matriz del proyecto después de
 ejecutar las pruebas físicas; no se declaran PASS anticipadamente.

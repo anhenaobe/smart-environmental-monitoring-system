@@ -60,7 +60,7 @@ flowchart LR
 
 ## 3. Vista física
 
-La SBC de destino es la Raspberry Pi Zero 2 W. El banco usó una Raspberry Pi Zero W Rev 1.1 con Raspberry Pi OS de 32 bits y una NUCLEO-L432KC.
+La SBC final es la **Raspberry Pi Zero W Rev 1.1**: ARMv6 de 32 bits hard-float, un núcleo a 1 GHz, 512 MB de RAM, Raspberry Pi OS de 32 bits, Wi-Fi de 2,4 GHz, sin Ethernet y sin RTC. La UART PL011 queda en GPIO14/15 (`/dev/serial0`) con el Bluetooth desactivado por `dtoverlay=disable-bt`. El banco usó esa misma placa con una NUCLEO-L432KC.
 
 ```mermaid
 flowchart LR
@@ -166,8 +166,7 @@ La Raspberry Pi usa Raspberry Pi OS con systemd. La unidad configura el usuario 
 
 | Objetivo | Comando previsto | Para qué |
 |---|---|---|
-| Raspberry Pi Zero W (ARMv6 hard-float) | `make -C linux all CC=gcc` en Raspberry Pi OS de 32 bits | Compilación nativa de banco |
-| Raspberry Pi Zero 2 W | `make -C linux all CC=gcc` en la imagen de destino | Compilación para el despliegue |
+| Raspberry Pi Zero W (ARMv6 hard-float) | `make -C linux all CC=gcc` en Raspberry Pi OS de 32 bits | Compilación nativa en la Pi con gcc, para el banco y el despliegue |
 | Host (x86) | `make host` | Correr el servicio en el PC con un puerto serie virtual (`socat`) y Valgrind |
 | Pruebas | `make test` | Pruebas unitarias (Unity o CMocka) |
 | Firmware | PlatformIO o STM32CubeIDE + `arm-none-eabi-size` | Binario del STM32 y verificación de tamaño (RNF-13) |
@@ -278,8 +277,9 @@ sequenceDiagram
 | D1 | UART entre placas | SPI, I²C | En el reto anterior el SPI de la Milk-V no estuvo disponible; la UART se depura con cualquier terminal y basta para las tramas previstas (incluido ensayo a 1 Hz) | Decidida |
 | D2 | Protocolo de texto con checksum XOR | Binario con CRC | Legible en la terminal; 33 bytes/s están muy lejos del límite de 115200 baudios | Decidida |
 | D3 | C en el firmware y en Linux | Python, Node | Recomendación del curso: compilado, nativo y con menos recursos (RNF-01, RNF-02) | Decidida |
-| D4 | Un proceso: un hilo de servicio (lazo `poll`, dueño único del estado) + hilos HTTP de CivetWeb con un mutex corto | Servicio HTTP separado y CGI; servidor HTTP propio en el lazo; Mongoose | CivetWeb (MIT) es compatible con GPL-3.0 y compila sin SSL, CGI ni Lua, pero usa sus propios hilos; el mutex se limita a copiar una instantánea o dejar una petición de configuración (módulo `puente`). El servidor propio agregaba código HTTP a probar y Mongoose tenía dudas de licencia. **Biblioteca HTTP decidida e integrada en la Fase C:** CivetWeb vendorizado en el commit `3309a6ca` (`linux/third_party/civetweb/VERSION`), `num_threads=2`, puerto 80 con `CAP_NET_BIND_SERVICE`; API en `interfaces.md` §2bis | Decidida (Mateo, 2026-11-27) e integrada (Fase C); compilación aarch64 y memoria en la Raspberry Pi Zero 2 W por comprobar |
+| D4 | Un proceso: un hilo de servicio (lazo `poll`, dueño único del estado) + hilos HTTP de CivetWeb con un mutex corto | Servicio HTTP separado y CGI; servidor HTTP propio en el lazo; Mongoose | CivetWeb (MIT) es compatible con GPL-3.0 y compila sin SSL, CGI ni Lua, pero usa sus propios hilos; el mutex se limita a copiar una instantánea o dejar una petición de configuración (módulo `puente`). El servidor propio agregaba código HTTP a probar y Mongoose tenía dudas de licencia. **Biblioteca HTTP decidida e integrada en la Fase C:** CivetWeb vendorizado en el commit `3309a6ca` (`linux/third_party/civetweb/VERSION`), `num_threads=2`, puerto 80 con `CAP_NET_BIND_SERVICE`; API en `interfaces.md` §2bis | Decidida (Mateo, 2026-11-27) e integrada (Fase C). En la Raspberry Pi Zero W (un núcleo, 512 MB): la Fase C compila de forma nativa como ELF32 ARM EABI5, ARMv6, hard-float y pasa la integración 83/83; con la Fase B se midieron CPU media de 0,14 % y RSS máximo de 1,5 MiB en 1 h ([evidencia](../tests/evidencias/zero-w-armv6.md)). El diseño no depende de varios núcleos: el hilo de servicio pasa casi todo el tiempo bloqueado en `poll` |
 | D5 | Botón de reset en el STM32 | Botón en un GPIO de Linux; opción en la web | Funciona aunque la web no responda; evita resets accidentales desde la red | Decidida |
 | D6 | Configuración solo en Linux y reset recuperable mediante `reset.pending` | Configuración también en STM32; borrado sin marcador | Permite reanudar el reset tras corte de alimentación, sujeto a ensayos reales (RF-53) | Propuesta, pendiente validar |
 | D7 | Estado en RAM dentro de `envmond` e historial persistente por intervalo | Escribir cada medición en microSD o duplicar estado en archivo JSON | Menos E/S y menos componentes que mantener (RNF-08) | Propuesta |
-| D8 | Acceso al bring-up por dirección fija | DHCP + buscar la IP en el router | Un usuario no experto no sabe encontrar la IP (RF-46) | Propuesta (red USB o Ethernet directa, se decide en PI-01) |
+| D8 | Acceso al bring-up por dirección fija | DHCP + buscar la IP en el router | Un usuario no experto no sabe encontrar la IP (RF-46) | Propuesta (punto de acceso Wi-Fi propio de la Raspberry Pi Zero W en bring-up, ver RF-46 en `requerimientos.md` §6; se decide en PI-01) |
+| D9 | SBC final: Raspberry Pi Zero W Rev 1.1 | Raspberry Pi Zero 2 W | La Milk-V Duo S se perdió el 2026-11-27 y se reemplazó por la Raspberry Pi Zero W. | Decidida (equipo, 2026-11-30) |
