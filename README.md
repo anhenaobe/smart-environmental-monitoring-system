@@ -58,9 +58,9 @@ hardware/   Conexionado, lista de materiales, fotos y carcasa
 
 | Integrante | Rol |
 |---|---|
-| Andrew | Firmware STM32, bring-up físico de Milk-V, cableado, alimentación, montaje y pruebas de hardware |
-| Mateo | Servicio Linux `envmond` (UART, datos, alarmas, reset, HTTP/API y páginas de configuración), matriz e IA |
-| Juan Fernando | Dashboard e historial, diagnóstico, herramientas de pruebas, carcasa, manual, video y aceptación |
+| Andrew | Firmware STM32, bring-up físico de Raspberry Pi Zero 2 W, cableado, alimentación, montaje y pruebas de hardware |
+| Mateo | Servicio Linux `envmond` (UART, datos, alarmas, reset, HTTP/API y páginas de configuración), vistas web (inicio, historial y diagnóstico), manual de usuario, matriz e IA |
+| Juan Fernando | Carcasa y video (con Andrew) |
 
 Detalle en [roles.md](docs/roles.md).
 
