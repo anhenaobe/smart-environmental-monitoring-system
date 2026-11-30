@@ -28,8 +28,8 @@ Los números de conservación, la incertidumbre de la medición y la limitación
 Resumen. El detalle (vistas lógica, física, de firmware y de software, diagramas de secuencia y decisiones) está en [arquitectura.md](arquitectura.md).
 
 ```
-┌──────────┐  DATA   ┌───────────────┐  UART 115200 8N1  ┌────────────────────────┐  Ethernet / USB  ┌───────────┐
-│  DHT11   │◄───────►│ NUCLEO-L432KC │◄─────────────────►│ Milk-V Duo S (Linux)   │◄────────────────►│ Navegador │
+┌──────────┐  DATA   ┌───────────────┐  UART 115200 8N1  ┌────────────────────────┐  Wi-Fi 2,4 GHz   ┌───────────┐
+│  DHT11   │◄───────►│ NUCLEO-L432KC │◄─────────────────►│ Raspberry Pi Zero W    │◄────────────────►│ Navegador │
 └──────────┘         │ LED + botón   │                   │ envmond + web + logs   │                  └───────────┘
                      └───────────────┘                   └────────────────────────┘
 ```
@@ -38,7 +38,7 @@ Resumen. El detalle (vistas lógica, física, de firmware y de software, diagram
 |---|---|---|
 | Sensado | DHT11 (bus digital de un hilo) | Medición de temperatura y humedad |
 | Embebido | NUCLEO-L432KC o alternativa NUCLEO-L412KB (por validar) | Adquisición, validación (suma de comprobación, formato, rango), detección de fallas del sensor, watchdog, LED, botón de factory reset, protocolo UART, autoinstrumentación (tiempo de lazo, pila) |
-| Linux | Milk-V Duo S | Servicio en C `envmond`: recepción y validación de tramas, agregación y registro, alarmas, configuración persistente, bring-up y factory reset, instrumentación, servidor web |
+| Linux | Raspberry Pi Zero W Rev 1.1 | Servicio en C `envmond`: recepción y validación de tramas, agregación y registro, alarmas, configuración persistente, bring-up y factory reset, instrumentación, servidor web |
 | Usuario | Navegador + LED | Visualización, configuración inicial, ajustes, diagnóstico |
 
 **División de responsabilidades.** El STM32 hace todo lo que depende del tiempo real o del hardware (leer el sensor a tiempo, el botón, los LED, el watchdog) y sigue funcionando aunque Linux no responda. Linux hace todo lo que necesita almacenamiento, red o interfaz gráfica. Así una falla en Linux no detiene la medición, y una falla del sensor se reporta sin bloquear la web.
@@ -48,14 +48,16 @@ Resumen. El detalle (vistas lógica, física, de firmware y de software, diagram
 | Elemento | Función |
 |---|---|
 | NUCLEO-L432KC (256 KB flash, 64 KB RAM) o NUCLEO-L412KB (128 KB flash, 40 KB RAM) | Adquisición y firmware; seleccionar según disponibilidad y pruebas |
-| Milk-V Duo S (SG2000, 512 MB RAM, Ethernet 100 Mbps) | Linux, registros e interfaz web |
+| Raspberry Pi Zero W Rev 1.1 (ARMv6 de un núcleo a 1 GHz, 512 MB RAM, Wi-Fi 2,4 GHz, sin Ethernet ni RTC; Raspberry Pi OS de 32 bits) | Linux, registros e interfaz web |
 | Sensor DHT11 | Temperatura y humedad (DATA, PB5/D11) |
 | 2 LED (verde, rojo) + resistencias | Indicadores de estado |
 | Pulsador (empotrado en la carcasa) | Factory reset |
 | Alimentación USB 5 V | Alimentación del prototipo |
-| Carcasa ventilada | Sonda en el aire del gabinete y separada del calor de Milk-V y STM32 |
+| Carcasa ventilada | Sonda en el aire del gabinete y separada del calor de la Raspberry Pi y el STM32 |
 
-Conexión UART: TX↔RX cruzados + GND común, lógica de 3,3 V en ambas placas (el J3 de la Duo S es de 3,3 V; el J4 es de 1,8 V y **no** se usa). Las líneas de alimentación de las placas no se unen. Se usa una UART dedicada, no la UART0 (pines 8 y 10 del J3), que es la consola de Linux. No se usa SPI.
+Conexión UART: TX↔RX cruzados + GND común, lógica de 3,3 V en ambas placas. Las líneas de alimentación de las placas no se unen. En la Raspberry Pi Zero W se usa la UART PL011 en GPIO14/TXD0 (pin físico 8) y GPIO15/RXD0 (pin físico 10), con GND en el pin físico 6; `/dev/serial0` apunta a `/dev/ttyAMA0`. El arranque usa `enable_uart=1`, `uart_2ndstage=0` y `dtoverlay=disable-bt` (el overlay desactiva el Bluetooth) en `/boot/firmware/config.txt`; en `cmdline.txt` se retiró la consola serie y se conservó `console=tty1`. Detalle en [hardware/README.md](../hardware/README.md) y [linux/README.md §6](../linux/README.md#6-servicio-envmond-compilación-pruebas-e-instalación). No se usa SPI.
+
+**Historia.** La Milk-V Duo S se perdió el 2026-11-27 y se reemplazó por la Raspberry Pi Zero W.
 
 ## 5. Software
 
@@ -140,15 +142,15 @@ Las fallas (sensor desconectado, Linux sin latido) no son estados del sistema si
 | Riesgo | Por qué importa | Mitigación |
 |---|---|---|
 | Un periférico de la Milk-V no funciona como se esperaba | En el reto anterior el SPI convencional de la Milk-V no estuvo disponible y hubo que usar GPIO | La UART dedicada se prueba primero, con un lazo TX→RX (PI-01), antes de escribir el servicio |
-| El servidor web no queda demostrado en la placa | En el reto anterior el servidor web en la Milk-V no quedó demostrado en el montaje probado | Servidor embebido en `envmond`; PI-08 se ejecuta en la Duo S, no en un PC |
+| El servidor web no queda demostrado en la placa | En el reto anterior el servidor web en la Milk-V no quedó demostrado en el montaje probado | Servidor embebido en `envmond`; PI-08 se ejecuta en la Raspberry Pi Zero W, no en un PC |
 | Resultados nominales que no se miden | Valores declarados en código (frecuencias, tasas) no equivalen a valores medidos | Todo criterio de la matriz es numérico y medible, con herramienta asignada |
-| Revisión de hardware de la Duo S | El pin 9 del J3 es GPIO en la v1.1 y GND desde la v1.2 | Verificar la revisión de la placa antes de cablear |
-| Herramientas no disponibles en RISC-V | Valgrind y SystemTap pueden no existir en la imagen de la Duo S | Build de host x86 con puerto serie virtual (`socat`) |
+| UART principal de la Raspberry Pi Zero W ocupada | Sin configurar, el PL011 lo usa el Bluetooth y la UART puede ser la consola serie | `enable_uart=1`, `uart_2ndstage=0` y `dtoverlay=disable-bt` en `config.txt`; consola serie retirada de `cmdline.txt`, con `console=tty1` conservada. Respaldar ambos archivos y asegurar acceso por red antes de cambiar el arranque ([linux/README.md §6](../linux/README.md#6-servicio-envmond-compilación-pruebas-e-instalación)) |
+| Herramientas de análisis en la placa | Hay que comprobar memoria y llamadas al sistema en el equipo real | Valgrind (Memcheck) comprobado en la Raspberry Pi Zero W: 30 min con UART virtual sin errores y la integración 38/38 bajo Memcheck ([evidencia](../tests/evidencias/zero-w-armv6.md)). SystemTap no se usó. El build de host x86 con puerto serie virtual (`socat`) sigue como verificación principal |
 | El usuario no encuentra la IP del equipo | Rompe el bring-up para un usuario no experto | RF-46: dirección fija impresa en la etiqueta |
 
 ## 12. Plan de trabajo
 
-1. Prueba independiente de la Milk-V (arranque, consola, Ethernet, red USB, UART dedicada en lazo).
+1. Prueba independiente de la Raspberry Pi Zero W (arranque, SSH por Wi-Fi, UART PL011 en lazo).
 2. Prueba independiente del STM32 + sensor.
 3. Comunicación entre placas con datos ficticios.
 4. Integración del sensor real.

@@ -1,31 +1,33 @@
 # Linux: servicio envmond y herramienta de bring-up
 
-El software de la **Milk-V Duo S (SG2000)** se ejecuta en Linux; no se programa
-con el binario STM32. El servicio definitivo `envmond` (responsable Mateo) debe
-validar tramas, agregar muestras, guardar histórico/configuración, gestionar
-alarmas/reset y servir HTTP según [interfaces](../docs/interfaces.md) y
-[protocolo UART v0.2](../docs/protocolo-uart.md). Este directorio contiene por
-ahora herramientas de prueba **temporales, independientes de ese servicio**:
+El software de la **Raspberry Pi Zero W Rev 1.1** (ARMv6 de 32 bits hard-float,
+un núcleo a 1 GHz, 512 MB, Raspberry Pi OS de 32 bits, Wi-Fi de 2,4 GHz, sin
+Ethernet y sin RTC) se ejecuta en Linux; no se programa con el binario STM32.
+El servicio definitivo `envmond` (responsable Mateo) valida tramas, agrega
+muestras, guarda histórico y configuración, gestiona alarmas y reset y sirve
+HTTP según [interfaces](../docs/interfaces.md) y
+[protocolo UART v0.2](../docs/protocolo-uart.md); se compila e instala según §6.
+Este directorio contiene además herramientas de prueba **independientes de ese
+servicio**:
 
 - `uart_probe.c`: utilidad C de diagnóstico, UART raw 115200/8N1 sin flujo,
   latido `SYS,0` cada segundo, lectura/validación ENV, STA y BTN; permite
   probar otros estados y simular ACK explícitamente. No registra ni controla
   el clima, no instala servicios, no escribe configuración ni borra histórico
   o crea `reset.pending`.
-- `milkv_readonly_probe.sh`: inventario de la Milk-V. No abre los tty ni cambia
-  pinmux/GPIO/servicios.
+- `milkv_readonly_probe.sh`: **histórico**. Inventario de solo lectura de la
+  Milk-V Duo S, que se perdió el 2026-11-27; no aplica a la Raspberry Pi Zero W
+  y se conserva sin cambios como registro.
 - `Makefile` y [pruebas PTY](../tests/test_uart_virtual.py): compilación nativa
   Linux, sin dependencias adicionales fuera de GCC, make y Python 3 para tests.
 
-## 1. Entorno real conocido y compilación
+## 1. Entorno conocido y compilación
 
-En la sesión de uCuPViewer del 5 de noviembre de 2026 se observó en la **Milk-V**:
-`Linux duos 5.10.4-20240527-2+ riscv64`, Debian GNU/Linux forky/sid,
-GCC 16.2.0-1 Debian, Python 3.14.7, systemd, cvi_pinmux y raíz ext4 en microSD.
-La VM intermediaria era Debian 13 x86_64, no el sistema de la Milk-V.
-En ese kernel estaba deshabilitado CONFIG_SPI; eso **no demuestra** disponibilidad
-de una UART secundaria. Revalidar la imagen instalada antes de conectar.
-[Registro histórico comprobable](https://github.com/anhenaobe/uCuPViewer/blob/main/docs/debug/milkv_usb_diagnostico.md).
+En el banco de Andrew (27 a 29 de noviembre de 2026) la Raspberry Pi Zero W
+Rev 1.1 tenía Raspberry Pi OS 13 de 32 bits (`armhf`, `armv6l`), kernel
+`6.18.50+rpt-rpi-v6` y GCC 14.2.0. Allí `make -C linux clean all check CC=gcc`
+produjo `envmond` como ELF32 ARM EABI5, ARMv6, hard-float, y pasaron las 7
+pruebas PTY ([evidencia](../tests/evidencias/zero-w-armv6.md)).
 
 Prueba offline en Linux/WSL/VM, desde la raíz de este repo:
 
@@ -34,139 +36,97 @@ make -C linux clean check
 make -C tests check
 ```
 
-Para ejecutar en la Milk-V, transferir las fuentes de **esta misma revisión**.
-Si tiene SSH accesible por Ethernet/Wi-Fi, desde el PC Linux/VM (sin escribir
-credenciales en comandos; sustituir el host y usuario por los verificados):
+En la Pi se compila de forma nativa con `gcc`, a partir de las fuentes de
+**esta misma revisión**. Con SSH por Wi-Fi accesible, desde el PC (sin
+escribir credenciales en comandos; sustituir usuario y host por los
+verificados):
 
 ```sh
-# Se conserva la estructura relativa requerida por el Makefile.
-tar czf /tmp/sem-linux.tar.gz linux/Makefile linux/uart_probe.c \
-    linux/milkv_readonly_probe.sh linux/README.md \
-    firmware/include/env_protocol.h firmware/src/env_protocol.c
-scp /tmp/sem-linux.tar.gz usuario@HOST_MILK:/tmp/
+git archive --format=tar.gz -o /tmp/sem.tar.gz HEAD
+scp /tmp/sem.tar.gz usuario@HOST_PI:/tmp/
 ```
 
-En la consola real de Milk-V (`uname -m` debe corresponder a su modo de arranque):
+En la Pi (`uname -m` debe dar `armv6l`):
 
 ```sh
-mkdir -p "$HOME/sem-uart-bringup"
-tar xzf /tmp/sem-linux.tar.gz -C "$HOME/sem-uart-bringup"
-cd "$HOME/sem-uart-bringup"
-sh linux/milkv_readonly_probe.sh | tee /tmp/sem-milkv-inventory.txt
+mkdir -p "$HOME/sem" && tar xzf /tmp/sem.tar.gz -C "$HOME/sem" && cd "$HOME/sem"
 gcc -dumpmachine
-make -C linux clean all CC=gcc
-file linux/uart_probe          # en la imagen histórica: ELF64 RISC-V
+make -C linux clean all check CC=gcc
+file linux/envmond linux/uart_probe   # ELF32 ARM EABI5, ARMv6, hard-float
 ./linux/uart_probe --help
 ```
 
-Si no hay `make`, compilar nativamente con:
+Si no hay `make`, compilar la herramienta de prueba con:
 ```sh
 gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Ifirmware/include \
     linux/uart_probe.c firmware/src/env_protocol.c -o linux/uart_probe
 ```
 
-Si no hay conexión de red, transferir el mismo archivo al medio de almacenamiento
-por una vía autorizada; no asumir que el firmware USB-NCM del fabricante funciona
-en esta imagen Debian. Conservar la consola de administración (J3 pines 8/10),
-que ya se recuperó en el proyecto anterior con el USB-TTL Prolific de 3,3 V
-mediante VM Debian: [procedimiento histórico](https://github.com/anhenaobe/uCuPViewer/blob/main/docs/debug/milkv_procedimiento_recuperacion.md).
-El ST-LINK de la NUCLEO es **otro dispositivo USB**; se usa para grabar/depurar
-la STM32, no para acceder a la consola Linux. Si se usa otro adaptador USB-TTL
-para pruebas del enlace, verificar que es de 3,3 V y distinguirlo del Prolific
-de consola. No conectar su línea VCC.
+El ST-LINK de la NUCLEO es **otro dispositivo USB**; se usa para grabar y
+depurar la STM32, no para acceder a Linux. Si se usa un adaptador USB-TTL
+para pruebas del enlace, verificar que es de 3,3 V y no conectar su VCC.
 
-La compilación cruzada es opcional: `make -C linux clean all CC=riscv64-linux-gnu-gcc`
-solo si se dispone de ese compilador y sysroot/ABI compatibles con el sistema
-Debian realmente instalado; comprobar `file` y `readelf -h -l linux/uart_probe`.
-La compilación host no genera un binario ejecutable en RISC-V. Se prefiere GCC
-nativo en la Milk-V histórica, que evita incompatibilidades de libc y linker.
-Este trabajo verificó host y PTY, no una ejecución en la Milk-V ni un build cruzado.
+## 2. UART de datos: PL011 en GPIO14/15
 
-## 2. Identificar UART de datos, sin tocar la consola
+La UART del enlace es el **PL011** de la Pi en la cabecera de 40 pines; la
+tabla completa del cableado con la NUCLEO está en
+[hardware/README.md](../hardware/README.md):
 
-La [tabla oficial Duo S](https://milkv.io/docs/duo/getting-started/duos#header-j3)
-confirma la ruta **candidata** que no reutiliza J3 23/24 empleados como GPIO SPI
-en uCuPViewer:
-
-| Señal | Milk-V Duo S (J3 a 3,3 V) | STM32 (USART dedicada, ver firmware) |
+| Señal | Raspberry Pi Zero W | NUCLEO-L432KC |
 |---|---|---|
-| TX Milk-V → RX STM32 | 11 / B11 / UART2_TX (VIVO_D10) | RX |
-| TX STM32 → RX Milk-V | 13 / B12 / UART2_RX (VIVO_D9) | TX |
-| Masa | 14 (GND) o 6/20/25 | GND |
+| TX Pi → RX STM32 | Pin físico 8, GPIO14/TXD0 | CN3.2, D0/PA10 (RX USART1) |
+| TX STM32 → RX Pi | Pin físico 10, GPIO15/RXD0 | CN3.1, D1/PA9 (TX USART1) |
+| Masa | Pin físico 6, GND | CN3.4, GND |
 
-No unir alimentación de placas, ni usar J4 (señales de **1,8 V**), ni los pines
-J3 8/10 de consola UART0. No usar pin 9 como GND (en revisión V1.1 es GPIO bajo).
-Retirar el cableado SPI anterior, con las placas apagadas, antes de conectar
-esta configuración. Comprobar orientación física J3, continuidad y niveles.
-No conectar aún la STM32 para probar pinmux o loopback de la Milk-V.
+El enlace usa 3,3 V y 115200 8N1; se comparte GND y las placas mantienen sus
+fuentes USB independientes. No unir las alimentaciones.
 
-1. Ejecutar el inventario de §1. Buscar `serial@04160000` / dispositivo con
-   dirección `4160000.serial` (UART2); la base corresponde al
-   [DTS CV181x del SDK oficial](https://github.com/milkv-duo/duo-buildroot-sdk/blob/5b1a8a0bd87bed8eec38b1670c790a4041c50155/build/boards/default/dts/cv181x/cv181x_base.dtsi).
-   Contrastar aliases, `/sys/class/tty/ttyS*/device/of_node` y `/proc/tty/driver/serial`.
-   **No asumir que el nombre es /dev/ttyS2**. Una entrada ttyS sin hardware
-   registrado o un DT deshabilitado no basta. Verificar que no sea consola en
-   `/proc/cmdline`, `/sys/class/tty/console/active`, `/proc/consoles` y
-   `/proc/device-tree/chosen/stdout-path`.
-2. Confirmar que los pines realmente tienen su función UART2. El
-   [pinlist oficial CV181x](https://github.com/milkv-duo/duo-buildroot-sdk/blob/5b1a8a0bd87bed8eec38b1670c790a4041c50155/linux_5.10/drivers/pinctrl/cvitek/cv181x_pinlist_swconfig.h)
-   asigna VIVO_D10 = B11 y VIVO_D9 = B12; función UART2_TX/RX = selector 7.
-   En la imagen Debian histórica se usó `cvi_pinmux -r VIVO_D8` y otros
-   pines del SPI; para estos candidatos, `cvi_pinmux -r VIVO_D10` y
-   `cvi_pinmux -r VIVO_D9` son los comandos de inspección propuestos, aún
-   no ensayados físicamente. Si se dispone de `duo-pinmux`:
-   `duo-pinmux -r B11` y `duo-pinmux -r B12`;
-   [manual oficial pinmux](https://milkv.io/docs/duo/application-development/pinmux).
-3. Si la función es diferente, registrar la configuración anterior e
-   identificar cualquier periférico/driver que la use. **No ejecutar el
-   siguiente cambio sin verificar que esos pines están libres, la UART2 está
-   habilitada en el driver/DT, la STM32 desconectada y que se autoriza modificar
-   pinmux.** Según la herramienta realmente instalada y su ayuda:
-   `cvi_pinmux -w VIVO_D10/UART2_TX` y
-   `cvi_pinmux -w VIVO_D9/UART2_RX`
-   (sintaxis [fuente SG200x del SDK](https://github.com/milkv-duo/cvi-pinmux/blob/5b90da9f46fdc132e524f58f7f1bd96b028449c7/sg200x/cvi_pinmux.c)),
-   o `duo-pinmux -w B11/UART2_TX` y `duo-pinmux -w B12/UART2_RX` si se usa el
-   otro programa. Volver a leer el mux. No usar ambas herramientas a ciegas,
-   no escribir registros con devmem, no asumir que el cambio persiste al reiniciar.
-   Si la UART no está disponible en kernel/DT o no se puede identificar con
-   confianza, detener aquí: documentar el bloqueo para decidir con Mateo,
-   no reemplazar imagen, kernel ni ocupar consola.
-4. Sustituir el ejemplo `PORT` por el dispositivo **verificado** en paso 1;
-   conservar informe `sem-milkv-inventory.txt`. Comprobar dueño
-   con `fuser -v "$PORT"` o `lsof "$PORT"` con permisos adecuados y
-   revisar los servicios `envmond` y `serial-getty`. No matar procesos ni
-   deshabilitar servicios automáticamente. Si ocupado, resolver con su
-   responsable antes de iniciar. No usar `chmod 666`. El probe exige
-   confirmación y rechaza consolas detectables por Linux, usa TIOCEXCL
-   y restaura termios al salir (salvo desconexión física, SIGKILL, corte de
-   energía); TIOCEXCL **no** prueba que ningún otro proceso tenía ya abierto
-   el dispositivo, por tanto la comprobación previa sigue siendo necesaria.
-
-## 3. Loopback físico local (separado del protocolo)
-
-Con placas apagadas, STM32 y otros dispositivos **desconectados** de UART2 y
-confirmado el mux UART2, unir únicamente J3 pin 11 (TX) con J3 pin 13 (RX)
-mediante una resistencia serie de 1 kΩ para limitar una posible contienda
-accidental durante el arranque (no sustituye verificar pinmux).
-Encender la Milk-V, volver a confirmar mux y propietario del puerto: si el
-reinicio restauró otras funciones, no continuar hasta resolverlo según §2.
-Ejecutar desde
-el repo (el siguiente nombre es **ejemplo**, sustituirlo por el verificado):
+Configuración del arranque que se usó en el banco (detalle en §6): respaldar
+`/boot/firmware/config.txt` y `/boot/firmware/cmdline.txt` y asegurar el
+acceso por red antes de cambiarlos; en `config.txt`, `enable_uart=1`,
+`uart_2ndstage=0` y `dtoverlay=disable-bt` (el overlay desactiva el Bluetooth,
+que de otro modo ocupa el PL011); en `cmdline.txt`, retirar la consola serie y
+conservar `console=tty1`. Tras reiniciar, comprobar:
 
 ```sh
-PORT=/dev/ttyS2
+ls -l /dev/serial0          # -> ttyAMA0
+ls -l /dev/ttyAMA0          # root:dialout, 0660
+cat /proc/cmdline           # sin console=serial0
+systemctl status serial-getty@ttyAMA0.service   # inactivo
+```
+
+Antes de abrir el puerto, comprobar que nadie lo usa (`fuser -v /dev/serial0`
+o `lsof /dev/serial0`) y que `envmond` está detenido si se va a usar
+`uart_probe`: **no deben usar el mismo tty a la vez**. No matar procesos ni
+deshabilitar servicios ajenos sin hablar con su responsable; no usar
+`chmod 666`. El probe exige confirmación, rechaza consolas detectables por
+Linux, usa TIOCEXCL y restaura termios al salir (salvo desconexión física,
+SIGKILL o corte de energía); TIOCEXCL **no** prueba que ningún otro proceso
+tuviera ya abierto el dispositivo, por eso la comprobación previa sigue siendo
+necesaria.
+
+## 3. Loopback físico local (PI-01)
+
+Con la Pi apagada y la STM32 **desconectada**, unir únicamente el pin físico 8
+(GPIO14/TX) con el pin físico 10 (GPIO15/RX), de preferencia mediante una
+resistencia serie de 1 kΩ. Encender la Pi, comprobar de nuevo §2 y ejecutar
+desde el repo:
+
+```sh
+PORT=/dev/serial0
 ./linux/uart_probe --confirm-data-uart --loopback --duration 3 "$PORT"
 ```
 
 Esperar `ECHO LPB,00000000`, `ECHO LPB,00000001`, `ECHO LPB,00000002`,
-resumen `LOOPBACK tx=3 echo=3 other=0 invalid_frames=0` y código de salida 0.
-`LPB` es una trama **solo de loopback** y no pertenece al contrato del producto.
-Sin eco, errores, ecos duplicados o inesperados, el código de salida no es 0.
-La prueba verifica ida/vuelta local, **no** la comunicación con STM32.
-Apagar, quitar el jumper 11–13 y solo entonces conectar las dos placas según
-tabla. Nunca unir dos salidas ni dejar ese puente durante la prueba real.
+resumen `LOOPBACK tx=3 echo=3 other=0 invalid_frames=0` y código de salida 0
+(en el banco de Andrew el loopback devolvió 3/3 tramas). `LPB` es una trama
+**solo de loopback** y no pertenece al contrato del producto. Sin eco, con
+errores o con ecos duplicados o inesperados, el código de salida no es 0. La
+prueba verifica la ida y vuelta local, **no** la comunicación con la STM32.
+Apagar, quitar el puente 8–10 y solo entonces conectar las dos placas según la
+tabla de §2. Nunca unir dos salidas ni dejar ese puente durante la prueba real.
 
-## 4. Integración STM32 ↔ Milk-V
+## 4. Integración STM32 ↔ Raspberry Pi Zero W
 
 Después de cargar el firmware del target correspondiente (ver [firmware](../firmware/README.md)),
 sin otros procesos usando el tty:
@@ -175,17 +135,18 @@ sin otros procesos usando el tty:
 ./linux/uart_probe --confirm-data-uart --duration 20 "$PORT"
 ```
 
-Esperar tramas `RX ENV,... [t=...ms]` (cada ~1 s); `STA` al inicio y cada
-~10 s. Si inició la STM32 antes que el probe se puede perder la STA inicial,
-pero debe verse la periódica. El resumen separa `env_ok` (mediciones válidas),
-`env_sensor_error` (estado 1/2/3), STA, BTN, checksum/framing agregados
-(`invalid_frames`), errores semánticos y tipos desconocidos. `sequence_jumps`
-incluye saltos, duplicados o reinicios; no implica por sí solo pérdida de datos.
-El timestamp monotónico indica recepción Linux, no instante exacto de adquisición.
-La prueba acotada termina con error si no aparece ninguna ENV de formato válido
-(incluso estados de error de sensor son válidos en el protocolo). Salida 0
-**no equivale a PASS de integración**: revisar siempre los contadores.
-El estado por defecto enviado es SYS,0 (bring-up).
+Esperar tramas `RX ENV,... [t=...ms]` (cada 3 s con el firmware normal y cada
+1 s con el sintético); `STA` al inicio y cada ~10 s. Si inició la STM32 antes
+que el probe se puede perder la STA inicial, pero debe verse la periódica. El
+resumen separa `env_ok` (mediciones válidas), `env_sensor_error` (estado
+1/2/3), STA, BTN, checksum/framing agregados (`invalid_frames`), errores
+semánticos y tipos desconocidos. `sequence_jumps` incluye saltos, duplicados o
+reinicios; no implica por sí solo pérdida de datos. El timestamp monotónico
+indica recepción Linux, no instante exacto de adquisición. La prueba acotada
+termina con error si no aparece ninguna ENV de formato válido (incluso estados
+de error de sensor son válidos en el protocolo). Salida 0 **no equivale a PASS
+de integración**: revisar siempre los contadores. El estado por defecto enviado
+es SYS,0 (bring-up).
 
 Probar estados SYS simulados y desaparición/recuperación de latido, usando
 ensayos independientes:
@@ -194,15 +155,14 @@ ensayos independientes:
 ./linux/uart_probe --confirm-data-uart --sys-state 1 "$PORT"
 # Ctrl+C; esperar más de 5 s en la STM32.
 # Debe indicar Linux no disponible, sin detener las ENV.
-# Reabrir el mismo tty de datos, no la consola:
 ./linux/uart_probe --confirm-data-uart --sys-state 2 --duration 20 "$PORT"
 ```
 
 Verificar los LED según el protocolo; el probe no puede certificar por sí mismo
-que el micro recibió SYS. Interrumpir solo el probe, no la alimentación ni
-la consola. Registrar secuencia antes/después; durante la pausa no hay un
-receptor que pueda certificar todas las ENV, por lo que observar TX STM32
-pasivamente con analizador lógico. Los estados son forzados, no alarmas reales.
+que el micro recibió SYS. Interrumpir solo el probe, no la alimentación.
+Registrar secuencia antes/después; durante la pausa no hay un receptor que
+pueda certificar todas las ENV, por lo que se observa TX STM32 pasivamente con
+analizador lógico. Los estados son forzados, no alarmas reales.
 
 Ensayo de botón sin ACK: ejecutar sin bandera, presionar el botón de usuario
 10 segundos; `BTN,RST` esperado, hasta cinco solicitudes a 1 s si no llega ACK.
@@ -216,9 +176,9 @@ Ensayo de recepción ACK (simulación explícita):
 Presionar 10 s; se observa BTN y se transmite ACK al recibir cada solicitud
 correcta. El log advierte `SIMULATED ONLY; no reset.pending, no factory reset`.
 La STM32 debe dejar de retransmitir tras ACK, según protocolo. **No es una prueba
-de reset persistente**; solo se realiza sin `envmond` conectado. La transacción
-durable `reset.pending`, borrado y reanudación requieren implementación de Mateo
-y pruebas específicas. No marcar pruebas de factory reset completo por este modo.
+de reset persistente**; solo se realiza sin `envmond` conectado. El reset
+durable (`reset.pending`, borrado y reanudación) lo hace `envmond` y se prueba
+con él (PF-02, PF-03). No marcar pruebas de factory reset completo por este modo.
 
 ### Ensayo de 10 min (PI-03)
 
@@ -248,9 +208,9 @@ no solo leer termios.
 Sin instrumento ni evidencia física completa no se puede marcar PI-03 PASS.
 
 Al finalizar, cerrar el probe, conservar los logs de evidencia junto con fecha,
-placa, firmware/commit, tty identificado y captura del analizador, y comprobar
-que no quedó otro proceso usando el puerto. No cambiar configuración o servicios
-para la entrega sin autorización.
+placa, firmware/commit, tty y captura del analizador, y comprobar que no quedó
+otro proceso usando el puerto. No cambiar configuración o servicios para la
+entrega sin autorización.
 
 ## 5. Qué se verificó sin placas
 
@@ -258,7 +218,22 @@ para la entrega sin autorización.
 SYS periódico, parsing y rechazo, secuencia/wrap, ausencia de ACK por defecto,
 ACK simulado, loopback, ausencia de ENV, desconexión y restauración de termios
 en cierres normales. Esto no verifica el kernel/DT real, pines, voltajes,
-transmisión eléctrica, cadencia de la STM32 ni adquisición del SHT31.
+transmisión eléctrica, cadencia de la STM32 ni adquisición del DHT11. Lo que
+sí se ensayó en la Raspberry Pi Zero W está en
+[tests/evidencias/zero-w-armv6.md](../tests/evidencias/zero-w-armv6.md).
+
+### Histórico: Milk-V Duo S
+
+Hasta el 2026-11-27 la SBC era una Milk-V Duo S (SG2000, RISC-V, Debian
+`riscv64`), que se perdió ese día y se reemplazó por la Raspberry Pi Zero W.
+Para ella se había preparado un procedimiento propio que ya no aplica:
+inventario con `milkv_readonly_probe.sh`, identificación de la UART2 candidata
+en los pines 11/13 del conector J3 (3,3 V; el J4 es de 1,8 V) con `cvi_pinmux`
+o `duo-pinmux`, consola UART0 en J3 8/10 recuperada con un USB-TTL Prolific y
+compilación nativa RISC-V. Ese procedimiento solo se verificó en host y PTY;
+no llegó a ejecutarse en la placa. El detalle está
+en el historial de git de este archivo y en el registro del proyecto anterior
+([uCuPViewer](https://github.com/anhenaobe/uCuPViewer/blob/main/docs/debug/milkv_usb_diagnostico.md)).
 
 ## 6. Servicio `envmond`: compilación, pruebas e instalación
 
@@ -277,11 +252,9 @@ Dependencias en el host: `gcc`, `make`, `libcmocka-dev`, `libcrypt-dev`,
 `valgrind`, `socat`. En la SBC solo hacen falta `gcc`, `make` y `libcrypt-dev`
 (libxcrypt; comprobar que admite `$6$`).
 
-**SBC de destino: Raspberry Pi Zero 2 W** con Raspberry Pi OS (Debian, systemd,
-aarch64 en el diseño). El banco usó **Raspberry Pi Zero W Rev 1.1** con Debian
-Trixie de 32 bits (`armhf`, `armv6l`) y GCC 14.2.0. Las secciones 1 a 5 de
-este documento siguen describiendo la Milk-V hasta el PR de documentación del
-cambio de SBC. Antes de instalar, habilitar la UART principal y liberarla del
+**SBC final: Raspberry Pi Zero W Rev 1.1** con Raspberry Pi OS (Debian Trixie
+de 32 bits, `armhf`, `armv6l`, systemd) y GCC 14.2.0, la misma placa del banco.
+Antes de instalar, habilitar la UART principal y liberarla del
 Bluetooth y de la consola (ver [guia-envmond.md §6.3](../docs/guia-envmond.md)).
 
 En el banco Zero W se comprobó `/dev/serial0 → /dev/ttyAMA0`, GPIO14/15 en

@@ -2,9 +2,9 @@
 
 ## Lista de materiales
 
-| Elemento | Banco de desarrollo | Destino o pendiente |
+| Elemento | Banco de desarrollo y placa final | Pendiente |
 |---|---|---|
-| SBC y microSD | Raspberry Pi Zero W Rev 1.1, Raspberry Pi OS de 32 bits | Raspberry Pi Zero 2 W |
+| SBC y microSD | Raspberry Pi Zero W Rev 1.1, Raspberry Pi OS de 32 bits | — |
 | MCU | NUCLEO-L432KC | NUCLEO-L412KB como alternativa con su propio binario |
 | Sensor | Módulo DHT11 con DATA en PB5/D11 | Exactitud y revisión comercial del módulo por verificar |
 | LED y pulsador | LD3 de placa y acceso a PA12/D2 para el ensayo de reset | LED rojo externo en PB0/D3 y pulsador para la carcasa |

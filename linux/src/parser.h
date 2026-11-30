@@ -2,7 +2,7 @@
 #define ENVMOND_PARSER_H
 
 /*
- * Parser de tramas UART STM32 -> Milk-V para envmond.
+ * Parser de tramas UART STM32 -> Raspberry Pi Zero W para envmond.
  *
  * Unica definicion valida del protocolo: docs/protocolo-uart.md (v0.2).
  * El parser no hace E/S ni usa memoria dinamica: recibe bytes y devuelve

@@ -38,7 +38,7 @@ ReadWritePaths=/etc/envmon /var/lib/envmon
 # capabilities se conservan al cambiar de usuario):
 #  - CAP_NET_BIND_SERVICE: escuchar en el puerto 80;
 #  - CAP_SYS_TIME: ajustar el reloj con la hora del navegador si marca una
-#    fecha anterior a 2026-01-01 (la Pi Zero 2 W no tiene RTC con bateria).
+#    fecha anterior a 2026-01-01 (la Pi Zero W no tiene RTC).
 AmbientCapabilities=CAP_NET_BIND_SERVICE CAP_SYS_TIME
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE CAP_SYS_TIME
 NoNewPrivileges=yes
