@@ -34,8 +34,8 @@ El firmware real reporta `fw=0.3.0` en `STA`.
 
 | Señal | GPIO | Arduino / conector | Conexión |
 |---|---|---|---|
-| USART1 TX (AF7) | PA9 | D1 / CN3.1 | RX UART dedicada de Milk-V |
-| USART1 RX (AF7) | PA10 | D0 / CN3.2 | TX UART dedicada de Milk-V |
+| USART1 TX (AF7) | PA9 | D1 / CN3.1 | Raspberry Pi GPIO15/RX (pin físico 10) |
+| USART1 RX (AF7) | PA10 | D0 / CN3.2 | Raspberry Pi GPIO14/TX (pin físico 8) |
 | GND | — | CN3.4 o CN4.2 | GND común SBC–MCU–sensor |
 | DHT11 DATA | PB5 | D11 / CN3.14 | DATA/S del DHT11, pull-up a 3,3 V |
 | Sensor 3.3 V | — | +3V3 / CN4.14 | VDD del DHT11 (verificar versión) |
@@ -46,7 +46,7 @@ El firmware real reporta `fw=0.3.0` en `STA`.
 
 - **No conectar 5 V ni unir las salidas de alimentación de ambas placas.**
   Alimentarlas por USB de forma independiente durante las pruebas. UART a
-  3,3 V, TX/RX cruzados. Confirmar pinmux/niveles de Milk-V antes de conectar.
+  3,3 V, TX/RX cruzados. Confirmar el pinmux PL011 y los niveles antes de conectar. [Banco y conexión](../hardware/README.md)
 - Retirar el jumper de demostración D2–GND, si viene instalado. Si D2 queda
   a GND iniciará una solicitud de reset a los 10 s. El botón B1 del NUCLEO es
   **NRST** de MCU, no el botón de aplicación.
