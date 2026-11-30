@@ -1,6 +1,6 @@
 # Manual de usuario: monitor ambiental para gabinetes de documentos
 
-Versión: 0.4 (borrador para la Raspberry Pi Zero 2 W, pendiente de las pruebas PB-05 y PB-06)
+Versión: 0.4 (borrador para la Raspberry Pi Zero W, pendiente de las pruebas PB-05 y PB-06)
 
 > **Partes por confirmar.** Este manual describe el prototipo actual. Los pasos marcados como **«por confirmar»** dependen de una decisión pendiente: cómo se conecta el computador o el celular al equipo la primera vez (RF-46). Se completarán cuando el equipo la tome.
 
@@ -226,7 +226,7 @@ Para soporte técnico. Los detalles completos están en los documentos enlazados
 
 - **Componentes:**
   - Sensor DHT11 V1.3, leído por un microcontrolador STM32 (NUCLEO-L432KC o L412KB);
-  - Raspberry Pi Zero 2 W con Raspberry Pi OS y el servicio `envmond`, en C;
+  - Raspberry Pi Zero W con Raspberry Pi OS y el servicio `envmond`, en C;
   - comunicación entre las dos tarjetas por UART a 115200 baudios ([protocolo-uart.md](protocolo-uart.md)).
 - **Tiempos:**
   - una medición cada 3 s;
