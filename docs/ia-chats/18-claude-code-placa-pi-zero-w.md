@@ -30,6 +30,7 @@ Hallazgos señalados a Mateo durante la revisión:
 
 - `env_protocol.h`: las funciones `env_temp_centi`, `env_humidity_centi` y `env_sht_crc8` son las conversiones del SHT31 y el firmware DHT11 no las usa (solo `tests/test_protocol.c`). Cambiar el comentario a «DHT11» habría sido falso; se documentó como conversión heredada del SHT31.
 - La RAM medida (1,5 MiB) corresponde a la Fase B, antes de CivetWeb.
+- `tests/evidencias/zero-w-armv6.md` decía que «el diseño conserva la Zero 2 W como SBC de destino». Por decisión de Mateo se cambió solo esa frase por «La Raspberry Pi Zero W de este banco es la placa final del proyecto (decisión del equipo, 2026-11-30)»; el resto de la evidencia de Andrew no se tocó.
 
 ## Verificación
 
@@ -39,4 +40,3 @@ Hallazgos señalados a Mateo durante la revisión:
 ## Pendiente
 
 - Medir el RSS y la CPU de la Fase C en la Zero W.
-- `tests/evidencias/zero-w-armv6.md` todavía dice que «el diseño conserva la Zero 2 W como SBC de destino»; es evidencia de Andrew y no se modificó.
