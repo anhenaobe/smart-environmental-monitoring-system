@@ -1,4 +1,4 @@
-# Protocolo de comunicación UART STM32 ↔ Milk-V Duo S
+# Protocolo de comunicación UART STM32 ↔ Linux
 
 Versión: 0.3 (borrador). Cambios frente a 0.2, acordado entre Andrew (STM32) y Mateo (Linux), 2026-11-26: anchos de los campos de `STA`, `hr` ≤ 10000, reglas de detección de tramas perdidas y reinicios por `seq` (§3) y clasificación de errores de recepción (§2), y adaptación al DHT11 (`ENV` cada 3 s en modo normal, nuevo significado de los estados 1, 2 y 3 y de `err_i2c`), sin cambio de formato.
 
@@ -67,7 +67,7 @@ Cada línea descartada suma exactamente un contador. Las comprobaciones se aplic
 
 Los bytes descartados antes de un `$` (regla 1) no suman ningún contador. Las tramas perdidas por `seq` se cuentan aparte (§3, «Detección de tramas perdidas y reinicios»).
 
-## 3. Mensajes STM32 → Milk-V
+## 3. Mensajes STM32 → Linux
 
 ### `ENV`: medición (cada 3 s en modo normal DHT11; cada 1 s en modo sintético de ensayo)
 
@@ -140,7 +140,7 @@ Linux detecta tramas `ENV` perdidas a partir de `seq` (RF-12, PU-06). Solo cuent
 | Reinicio con `STA` y pérdidas | `STA` uptime_s 3600; `ENV` seq 5000; `STA` uptime_s 3; `ENV` seq 2 | 2 (0 y 1) | No (lo indica el `STA`) |
 | Retroceso sin `STA` | `ENV` seq 5000, 5001, 0, 1 (se perdió el `STA` del arranque) | 0 | Sí, 1 |
 
-## 4. Mensajes Milk-V → STM32
+## 4. Mensajes Linux → STM32
 
 ### `SYS`: estado del sistema / latido (cada 1 s)
 

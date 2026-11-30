@@ -2,6 +2,7 @@
 #include "metrics.h"
 
 #include <stdio.h>
+#include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
@@ -37,7 +38,8 @@ static int parse_cpu_and_proc(const char *stat_path, const char *self_stat_path,
 
     uint64_t user = 0, nice = 0, system = 0, idle = 0;
     uint64_t iowait = 0, irq = 0, softirq = 0, steal = 0;
-    int scanned = fscanf(f, "cpu  %lu %lu %lu %lu %lu %lu %lu %lu",
+    int scanned = fscanf(f, "cpu  %" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64
+                                " %" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64,
                          &user, &nice, &system, &idle,
                          &iowait, &irq, &softirq, &steal);
     fclose(f);
@@ -101,13 +103,13 @@ static int parse_meminfo(const char *path, uint64_t *total_kb, uint64_t *free_kb
 
     while (fgets(line, sizeof(line), f)) {
         uint64_t val = 0;
-        if (sscanf(line, "MemTotal: %lu kB", &val) == 1) {
+        if (sscanf(line, "MemTotal: %" SCNu64 " kB", &val) == 1) {
             *total_kb = val;
             found++;
-        } else if (sscanf(line, "MemFree: %lu kB", &val) == 1) {
+        } else if (sscanf(line, "MemFree: %" SCNu64 " kB", &val) == 1) {
             *free_kb = val;
             found++;
-        } else if (sscanf(line, "MemAvailable: %lu kB", &val) == 1) {
+        } else if (sscanf(line, "MemAvailable: %" SCNu64 " kB", &val) == 1) {
             *avail_kb = val;
             found++;
         }
@@ -153,7 +155,8 @@ static int parse_net_dev(const char *path, net_iface_t *ifaces, size_t max_iface
         uint64_t rx_fifo = 0, rx_frame = 0, rx_compressed = 0, rx_multicast = 0;
         uint64_t tx_bytes = 0;
 
-        int n = sscanf(colon + 1, "%lu %lu %lu %lu %lu %lu %lu %lu %lu",
+        int n = sscanf(colon + 1, "%" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64
+                                   " %" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64,
                        &rx_bytes, &rx_packets, &rx_errs, &rx_drop,
                        &rx_fifo, &rx_frame, &rx_compressed, &rx_multicast,
                        &tx_bytes);
@@ -210,7 +213,7 @@ static uint64_t parse_self_rss(const char *status_path) {
     char line[256];
     uint64_t rss_kb = 0;
     while (fgets(line, sizeof(line), f)) {
-        if (sscanf(line, "VmRSS: %lu kB", &rss_kb) == 1) {
+        if (sscanf(line, "VmRSS: %" SCNu64 " kB", &rss_kb) == 1) {
             break;
         }
     }

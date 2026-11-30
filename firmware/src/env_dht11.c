@@ -8,18 +8,18 @@ dht11_status_t env_dht11_decode(const uint8_t frame[5],
 
     const unsigned tenth = frame[3] & 0x7Fu;
 
-    /* ASAIR V1.3 documents integer RH and temperature tenths; support
-     * the older integer-only byte format as a subset. Do not interpret
-     * an unknown derivative's nonzero RH low byte as fictitious digits. */
-    if (frame[1] != 0u || tenth > 9u || frame[0] < 5u || frame[0] > 95u)
-        return DHT11_INVALID_VALUE;
+    /* The December 2022 ASAIR DHT11 manual documents fractional RH.
+     * A zero fraction also covers the integer-only format. */
+    if (frame[1] > 9u || tenth > 9u) return DHT11_INVALID_VALUE;
 
     int32_t temp = (int32_t)frame[2] * 100 + (int32_t)tenth * 10;
     if (frame[3] & 0x80u) temp = -temp;
-    if (temp < -2000 || temp > 6000) return DHT11_INVALID_VALUE;
+    const unsigned rh = (unsigned)frame[0] * 100u + (unsigned)frame[1] * 10u;
+    if (temp < -2000 || temp > 6000 || rh < 500u || rh > 9500u)
+        return DHT11_INVALID_VALUE;
 
     *temp_centi = temp;
-    *rh_centi = (uint16_t)((unsigned)frame[0] * 100u);
+    *rh_centi = (uint16_t)rh;
     return DHT11_OK;
 }
 

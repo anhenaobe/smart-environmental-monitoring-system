@@ -278,12 +278,21 @@ Dependencias en el host: `gcc`, `make`, `libcmocka-dev`, `libcrypt-dev`,
 (libxcrypt; comprobar que admite `$6$`).
 
 **SBC de destino: Raspberry Pi Zero 2 W** con Raspberry Pi OS (Debian, systemd,
-aarch64); reemplaza a la Milk-V Duo S, que se perdió. Las secciones 1 a 5 de
+aarch64 en el diseño). El banco usó **Raspberry Pi Zero W Rev 1.1** con Debian
+Trixie de 32 bits (`armhf`, `armv6l`) y GCC 14.2.0. Las secciones 1 a 5 de
 este documento siguen describiendo la Milk-V hasta el PR de documentación del
 cambio de SBC. Antes de instalar, habilitar la UART principal y liberarla del
 Bluetooth y de la consola (ver [guia-envmond.md §6.3](../docs/guia-envmond.md)).
 
-Instalación en la Pi (como root, desde el repo):
+En el banco Zero W se comprobó `/dev/serial0 → /dev/ttyAMA0`, GPIO14/15 en
+`TXD0`/`RXD0`, 115200 8N1 y permisos `root:dialout` `0660`. El arranque usó
+`enable_uart=1`, `uart_2ndstage=0` y `dtoverlay=disable-bt` en
+`/boot/firmware/config.txt`. En `cmdline.txt` se retiró la consola serie y se
+conservó `console=tty1`. El overlay desactiva Bluetooth. Respaldar ambos
+archivos y asegurar acceso por red antes de cambiar el arranque.
+[Cableado](../hardware/README.md) · [Evidencia por revisión](../tests/evidencias/zero-w-armv6.md)
+
+Instalación en la Pi con permisos de administrador desde el repositorio.
 
 ```sh
 make -C linux install                       # binario, unidad, sysusers y tmpfiles

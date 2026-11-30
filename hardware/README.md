@@ -2,32 +2,23 @@
 
 ## Lista de materiales
 
-| Elemento | Cantidad | Estado |
+| Elemento | Banco de desarrollo | Destino o pendiente |
 |---|---|---|
-| NUCLEO-L432KC o NUCLEO-L412KB | 1 | Disponibilidad por confirmar |
-| Milk-V Duo S + microSD | 1 | _Por verificar_ |
-| DHT11 (identificar revisión y módulo) | 1 | Disponible; revisión por verificar |
-| LED verde + LED rojo + resistencias | 1 c/u | _Por verificar_ |
-| Pulsador | 1 | _Por verificar_ |
-| Cable Ethernet | 1 | _Por verificar_ |
-| Fuentes / cables USB 5 V | 2 | _Por verificar_ |
-| Protoboard / baquela perforada, cables | — | _Por verificar_ |
+| SBC y microSD | Raspberry Pi Zero W Rev 1.1, Raspberry Pi OS de 32 bits | Raspberry Pi Zero 2 W |
+| MCU | NUCLEO-L432KC | NUCLEO-L412KB como alternativa con su propio binario |
+| Sensor | Módulo DHT11 con DATA en PB5/D11 | Exactitud y revisión comercial del módulo por verificar |
+| LED y pulsador | LD3 de placa y acceso a PA12/D2 para el ensayo de reset | LED rojo externo en PB0/D3 y pulsador para la carcasa |
+| Alimentación | USB de 5 V independiente para cada placa | Configuración final por verificar |
 
-Antes de comprar se verifica qué componentes ya están disponibles.
+## Conexionado del banco
 
-## Conexionado
-
-| Milk-V Duo S (J3) | STM32 |
+| Raspberry Pi Zero W | NUCLEO-L432KC |
 |---|---|
-| UART TX | UART RX |
-| UART RX | UART TX |
-| GND | GND |
+| Pin físico 8, GPIO14/TXD0 | CN3.2, D0/PA10 (RX USART1) |
+| Pin físico 10, GPIO15/RXD0 | CN3.1, D1/PA9 (TX USART1) |
+| Pin físico 6, GND | CN3.4, GND |
 
-Candidato de UART dedicada (verificar pinmux y dispositivo en Debian antes de conectar): J3 pin 11 (B11/UART2_TX) → PA10/D0; J3 pin 13 (B12/UART2_RX) ← PA9/D1; J3 pin 6 (GND) ↔ GND. J3 es de 3,3 V; **no usar J4** (1,8 V), ni J3 8/10 (consola UART0). Las líneas de alimentación de las placas no se unen.
-
-Consultar el mapa de DHT11, LED, pulsador y puentes de soldadura en [firmware/README.md](../firmware/README.md). La alternativa L412KB conserva el protocolo, pero requiere su propio binario. Verificar modelo y revisión impresos; no cargar el binario de una placa en la otra.
-
-Fuentes: [ST UM1956, tablas de pines Nucleo-32](https://www.st.com/resource/en/user_manual/um1956-stm32-nucleo32-boards-mb1180-stmicroelectronics.pdf), [Milk-V Duo S](https://milkv.io/docs/duo/getting-started/duos).
+El enlace usa 3,3 V y 115200 8N1. Se comparte GND y las placas mantienen sus fuentes USB independientes. El USB de ST-LINK sirve para programar y depurar la NUCLEO. [Pinout de ST](https://www.st.com/resource/en/user_manual/um1956-stm32-nucleo32-boards-mb1180-stmicroelectronics.pdf) · [Configuración Linux de PL011](../linux/README.md#6-servicio-envmond-compilación-pruebas-e-instalación)
 
 ## Sensor DHT11
 
@@ -35,10 +26,10 @@ Conectar DATA a PB5/D11 del NUCLEO, GND a GND y VCC a 3,3 V **solo si la variant
 
 ## Aplicación documental y posición del sensor
 
-El elemento sensible DHT11 debe estar en el aire próximo a los documentos de **un gabinete pequeño**, separado térmicamente de las placas Milk-V y STM32. Evitar puerta, rejilla, sol, calefacción y condensación. Registrar la ubicación y verificar sesgo térmico (PS-03), exactitud (PS-02) y representatividad antes de afirmar que el punto caracteriza todo el compartimento. Un sensor no caracteriza una bodega completa.
+El elemento sensible DHT11 debe estar en el aire próximo a los documentos de **un gabinete pequeño**, separado térmicamente de las placas Raspberry Pi y STM32. Evitar puerta, rejilla, sol, calefacción y condensación. Registrar la ubicación y verificar sesgo térmico (PS-03), exactitud (PS-02) y representatividad antes de afirmar que el punto caracteriza todo el compartimento. Un sensor no caracteriza una bodega completa.
 
 [Fundamentación y recomendaciones de colocación](../docs/criterios-conservacion.md).
 
 ## Carcasa
 
-Prototipo ventilado. El sensor queda separado de las placas o en la zona ventilada. Quedan accesibles: botón de reset, LED, Ethernet y alimentación.
+Prototipo ventilado. El sensor queda separado de las placas o en la zona ventilada. Quedan accesibles: botón de reset, LED y alimentación.

@@ -21,6 +21,7 @@
 
 - [Bring-up STM32 + Milk-V](bringup-v0.md): instalación, cableado, diagnóstico y ensayos físicos pendientes.
 - [Registro de ejecuciones](../tests/registro.md): resultados offline y formato para evidencia de laboratorio.
+- [Banco Raspberry Pi Zero W ARMv6](../tests/evidencias/zero-w-armv6.md) con las revisiones y resultados de desarrollo.
 
 ## Producto y gestión
 
