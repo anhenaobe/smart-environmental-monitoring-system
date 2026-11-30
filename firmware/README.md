@@ -100,12 +100,13 @@ Las tablas de pines de ambas NUCLEO confirman PB5/D11 y AF7 (USART1).
   a 0 (~20 ms) para no prolongarlo. Si se exceden los 30 ms se libera
   la línea y se reporta estado 1. No usar breakpoints dentro de la
   captura de pulsos para validar tiempos.
-- Formato DHT11 V1.3: humedad entera, byte de fracción HR obligatorio
-  cero, magnitud entera de temperatura, décimas de temperatura en
-  los 7 bits inferiores del cuarto byte (bit 7 indica signo negativo),
-  y checksum aditivo de los cuatro bytes previos módulo 256. Se admite
-  el formato entero de las variantes antiguas (fracción 0). Otros
-  formatos con fracción de humedad no se interpretan automáticamente.
+- Formato DHT11: humedad entera y décimas de HR, magnitud entera y
+  décimas de temperatura (bit 7 del cuarto byte para el signo), y
+  checksum aditivo de los cuatro bytes previos módulo 256. Se admite la
+  fracción cero de la hoja V1.3 y las décimas observadas en el módulo de
+  banco y documentadas en el manual ASAIR de diciembre de 2022. Se
+  rechazan los bytes fraccionales mayores que 9.
+  [Manual DHT11 de ASAIR, §5.2](https://www.aosong.com/userfiles/files/media/DHT11%E6%B8%A9%E6%B9%BF%E5%BA%A6%E4%BC%A0%E6%84%9F%E5%99%A8%E8%AF%B4%E6%98%8E%E4%B9%A6%EF%BC%88%E4%B8%AD%EF%BC%89%20A0-1208.pdf).
   Se aceptan valores −20…60 °C y 5…95 % HR según la hoja V1.3, con
   formato UART preservado en centésimas, sin fingir resolución de 0,01.
   Revisiones antiguas tienen rango más estrecho; comprobar el módulo

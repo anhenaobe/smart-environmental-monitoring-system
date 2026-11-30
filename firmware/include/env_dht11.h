@@ -10,8 +10,8 @@ typedef enum {
     DHT11_INVALID_VALUE = 3  /* valid checksum but invalid payload */
 } dht11_status_t;
 
-/* Decode the five bytes in ASAIR DHT11 V1.3 (20170331) format:
- * RH integer, RH fraction (=0), T magnitude, T tenths (MSB=sign), sum.
+/* Decode ASAIR DHT11 integer or tenths measurements:
+ * RH integer, RH tenths, T magnitude, T tenths (MSB=sign), sum.
  * Outputs are only written for DHT11_OK and use the UART centi-units. */
 dht11_status_t env_dht11_decode(const uint8_t frame[5],
                                 int32_t *temp_centi, uint16_t *rh_centi);
