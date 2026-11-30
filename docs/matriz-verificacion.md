@@ -1,6 +1,6 @@
 # Matriz de verificación
 
-Versión: 0.5 (adaptación DHT11, sin cambios en estados de prueba)
+Versión: 0.6 (registro de verificaciones: PU-04, PU-05, PU-06, PU-07, PU-09, PU-11, PU-12, PU-13, PU-14 y PU-15 aprobadas con la evidencia de las revisiones de Juan Fernando en los PR #5, #9 y #10; PU-08 en curso, ver `tests/registro.md`)
 
 **Tipos:** PU = unitaria · PI = integración · PB = bring-up · PF = factory reset · PS = sistema / aceptación.
 **Estado:** Pendiente · En curso · Aprobada · Falló · Bloqueada. Un resultado negativo se conserva: no se borra ni se reescribe, se agrega una nueva ejecución.
