@@ -59,7 +59,7 @@ Las pruebas unitarias corren en el host (x86) sobre los módulos de lógica pura
 | PB-02 | RF-42 | Datos inválidos en el formulario (los mismos casos de PU-14, desde el navegador) | Se rechazan con un mensaje junto al campo; no se crea `/etc/envmon/config` | Mateo | Juan Fernando | Navegador, `ls` | Pendiente |
 | PB-03 | RF-41, RF-44 | Configuración completa | Pasa a funcionamiento normal (LED verde fijo) en ≤ 5 s sin reiniciar; la web muestra la medición actual | Andrew + Mateo | Juan Fernando | Navegador, cronómetro | Pendiente |
 | PB-04 | RF-43 | Corte de energía durante el guardado (10 repeticiones). Complementa a PU-07, que cubre los puntos exactos de falla | El equipo siempre arranca en un estado coherente (bring-up o configurado) | Mateo | Juan Fernando | Desconexión física | Pendiente |
-| PB-05 | RF-45 | Bring-up hecho por una persona ajena al equipo usando solo el manual impreso | Lo completa sin ayuda en ≤ 10 min; se anotan los puntos confusos y se corrige el manual | Juan Fernando | Persona externa | Manual de usuario, cronómetro | Pendiente |
+| PB-05 | RF-45 | Bring-up hecho por una persona ajena al equipo usando solo el manual impreso | Lo completa sin ayuda en ≤ 10 min; se anotan los puntos confusos y se corrige el manual | Mateo | Persona externa | Manual de usuario, cronómetro | Pendiente |
 | PB-06 | RF-46 | Acceso a la dirección del bring-up desde un computador que nunca se conectó al equipo | La dirección de la etiqueta abre el formulario sin configurar nada en el computador (ni IP manual ni buscar en el router) | Andrew + Mateo | Juan Fernando | Navegador en Windows y Linux | Pendiente |
 
 ## 4. Pruebas de factory reset
