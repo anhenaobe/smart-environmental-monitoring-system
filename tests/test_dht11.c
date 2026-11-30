@@ -45,6 +45,10 @@ int main(void) {
     uint8_t frac[] = {53, 0, 24, 4, 81};
     valid(frac, 2440, 5300);
     uart_vector(frac, 0, "$ENV,00000000,+02440,05300,0*42\r\n");
+    /* Captured from the physical module over SWD. */
+    uint8_t observed[] = {0x34, 0x06, 0x1a, 0x08, 0x5c};
+    valid(observed, 2680, 5260);
+    uart_vector(observed, 1, "$ENV,00000001,+02680,05260,0*4A\r\n");
     uint8_t integer[] = {33, 0, 26, 0, 59};
     valid(integer, 2600, 3300);
     uint8_t negative[] = {53, 0, 10, 0x81, 0};
@@ -65,7 +69,7 @@ int main(void) {
     invalid(frac, DHT11_BAD_CHECKSUM);
     uart_vector(frac, 43, "$ENV,00000043,,,2*68\r\n");
     /* Reject unknown RH fraction, implausible T fraction, out-of-range T/RH. */
-    uint8_t bad_rh_fraction[] = {50, 1, 20, 0, 71};
+    uint8_t bad_rh_fraction[] = {50, 10, 20, 0, 80};
     invalid(bad_rh_fraction, DHT11_INVALID_VALUE);
     uart_vector(bad_rh_fraction, 44, "$ENV,00000044,,,3*6E\r\n");
     uint8_t bad_t_fraction[] = {50, 0, 20, 10, 80};
@@ -75,6 +79,8 @@ int main(void) {
     uint8_t bad_negative[] = {50, 0, 20, 0x81, 0};
     bad_negative[4] = checksum(bad_negative);
     invalid(bad_negative, DHT11_INVALID_VALUE);
+    uint8_t past_rh_max[] = {95, 1, 20, 0, 116};
+    invalid(past_rh_max, DHT11_INVALID_VALUE);
     uint8_t bad_rh[] = {96, 0, 20, 0, 116};
     invalid(bad_rh, DHT11_INVALID_VALUE);
     uint8_t zero[] = {0, 0, 0, 0, 0};

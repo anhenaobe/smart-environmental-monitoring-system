@@ -248,7 +248,11 @@ void servicio_instantanea(const servicio_t *s, int64_t mono_ms, time_t ahora,
 
 int servicio_plazo_ms(const servicio_t *s, int64_t mono_ms) {
     int64_t d = s->proximo_sys_ms - mono_ms;
-    if (s->modo == SERVICIO_RESET && s->fin_reset_ms - mono_ms < d) d = s->fin_reset_ms - mono_ms;
+    /* Vencido SYS,3, un reset incompleto se reintenta con el siguiente latido. */
+    if (s->modo == SERVICIO_RESET && (!s->reset_incompleto || mono_ms < s->fin_reset_ms)) {
+        const int64_t hasta_fin_reset = s->fin_reset_ms - mono_ms;
+        if (hasta_fin_reset < d) d = hasta_fin_reset;
+    }
     if (d < 0) d = 0;
     if (d > SERVICIO_SYS_PERIODO_MS) d = SERVICIO_SYS_PERIODO_MS;
     return (int)d;

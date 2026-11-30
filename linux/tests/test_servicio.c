@@ -368,6 +368,39 @@ static void reset_incompleto_se_reintenta(void **state) {
     assert_true(log_contiene("se reintenta"));
 }
 
+static void reset_incompleto_espera_al_proximo_reintento(void **state) {
+    (void)state;
+    configurar_equipo();
+    sim_t x;
+    sim_init(&x, &OPS);
+    lecturas(&x, 25, 20, 40);
+    assert_true(archivos(g_datos) > 0);
+
+    g_fallos_borrar = 2;
+    trama(&x, "BTN,RST");
+    assert_int_equal(contar_tx("ACK,RST", 0), 1);
+    avanzar(&x, 1900);
+    assert_int_equal(servicio_plazo_ms(&x.s, x.ms), 100);
+
+    avanzar(&x, 100);  /* vence SYS,3 y el primer reintento tambien falla */
+    assert_int_equal(servicio_modo(&x.s), SERVICIO_RESET);
+    assert_true(existe(g_cfg, RESET_MARCADOR));
+    assert_true(existe(g_cfg, "config"));
+    assert_true(archivos(g_datos) > 0);
+    assert_int_equal(servicio_plazo_ms(&x.s, x.ms), 1000);
+
+    avanzar(&x, 900);
+    assert_true(existe(g_cfg, RESET_MARCADOR));
+    assert_int_equal(servicio_plazo_ms(&x.s, x.ms), 100);
+    avanzar(&x, 100);  /* ya se puede borrar en el siguiente reintento */
+    assert_int_equal(servicio_modo(&x.s), SERVICIO_BRINGUP);
+    assert_string_equal(ultimo_sys(), "SYS,0");
+    assert_int_equal(contar_tx("ACK,RST", 0), 1);
+    assert_false(existe(g_cfg, RESET_MARCADOR));
+    assert_false(existe(g_cfg, "config"));
+    assert_int_equal(archivos(g_datos), 0);
+}
+
 static void arranque_con_reset_pendiente(void **state) {
     (void)state;
     configurar_equipo();
@@ -481,6 +514,7 @@ int main(void) {
         cmocka_unit_test_setup(btn_repetido_siempre_responde_ack, antes),
         cmocka_unit_test_setup(btn_sin_marcador_durable_no_hay_ack, antes),
         cmocka_unit_test_setup(reset_incompleto_se_reintenta, antes),
+        cmocka_unit_test_setup(reset_incompleto_espera_al_proximo_reintento, antes),
         cmocka_unit_test_setup(arranque_con_reset_pendiente, antes),
         cmocka_unit_test_setup(aplicar_config_pasa_a_normal, antes),
         cmocka_unit_test_setup(instantanea_publica_el_estado, antes),
