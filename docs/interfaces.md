@@ -16,7 +16,7 @@ Definido en [protocolo-uart.md](protocolo-uart.md). **Andrew implementa el extre
 
 ## 2. Estado actual: `envmond` → web e instrumentación
 
-`envmond` conserva el último estado en RAM y lo publica con `GET /api/estado`. No se requiere archivo JSON intermedio. Mateo mantiene el formato y los códigos de error de esta API; Juan Fernando construye las vistas que la consultan. Ejemplo de respuesta:
+`envmond` conserva el último estado en RAM y lo publica con `GET /api/estado`. No se requiere archivo JSON intermedio. Mateo mantiene el formato y los códigos de error de esta API; Mateo construye también las vistas que la consultan (desde el 2026-11-29, por acuerdo del equipo; ver [roles.md](roles.md)). Ejemplo de respuesta:
 
 ```json
 {
