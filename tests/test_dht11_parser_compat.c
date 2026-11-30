@@ -16,12 +16,12 @@ static parser_msg_t feed(parser_t *p, const char *payload) {
 }
 int main(void) {
     parser_t p; parser_init(&p);
-    const uint8_t data[5]={53,0,24,4,81};
+    const uint8_t data[5]={52,6,26,8,92};
     int32_t temp; uint16_t rh;
     assert(env_dht11_decode(data,&temp,&rh)==DHT11_OK);
     char payload[65]; snprintf(payload,sizeof payload,"ENV,00000000,%+06d,%05u,0",(int)temp,(unsigned)rh);
     parser_msg_t msg=feed(&p,payload);
-    assert(msg.tipo==PARSER_ENV && msg.u.env.valida && msg.u.env.temp_centi==2440 && msg.u.env.hr_centi==5300);
+    assert(msg.tipo==PARSER_ENV && msg.u.env.valida && msg.u.env.temp_centi==2680 && msg.u.env.hr_centi==5260);
     msg=feed(&p,"ENV,00000001,,,1"); assert(!msg.u.env.valida && msg.u.env.estado==1);
     msg=feed(&p,"ENV,00000002,,,2"); assert(!msg.u.env.valida && msg.u.env.estado==2);
     msg=feed(&p,"ENV,00000003,,,3"); assert(!msg.u.env.valida && msg.u.env.estado==3);

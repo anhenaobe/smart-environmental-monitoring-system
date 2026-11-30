@@ -1,23 +1,23 @@
 # Smart Environmental Monitoring System
 
-Prototipo de **vigilancia microclimática para conservación preventiva de documentos en papel**, usando **STM32 (NUCLEO-L432KC o NUCLEO-L412KB)** y **Milk-V Duo S** en el curso de Linux embebido. Monitoriza un **gabinete documental pequeño**, no una bodega completa.
+Prototipo de **vigilancia microclimática para conservación preventiva de documentos en papel**, usando **STM32 (NUCLEO-L432KC o NUCLEO-L412KB)** y **Raspberry Pi Zero** en el curso de Linux embebido. Monitoriza un **gabinete documental pequeño**, no una bodega completa.
 
 ## Problema que resuelve
 
 Las inspecciones ocasionales de temperatura y humedad no revelan qué ocurrió fuera del horario de atención. Registramos el aire próximo a una colección documental y señalamos desviaciones respecto a los límites **configurados**. No controlamos el clima ni diagnosticamos daño del papel.
 
-**Perfil inicial sugerido, editable:** **18–22 °C** y **35–50 % HR**. No son valores universales: consultar [fundamentación, cifras y limitaciones](docs/criterios-conservacion.md), basada en NEDCC 2.1/2.2, Library of Congress y CCI. La instalación y la exactitud reales siguen pendientes de verificación. El DHT11 es un sensor de bajo costo: su precisión y resolución limitan la interpretación cerca de los umbrales.
+**Perfil inicial sugerido, editable:** **18–22 °C** y **35–50 % HR**. No son valores universales: consultar [fundamentación, cifras y limitaciones](docs/criterios-conservacion.md), basada en NEDCC 2.1/2.2, Library of Congress y CCI. La instalación en el gabinete y la exactitud con un instrumento de referencia siguen pendientes. El DHT11 es un sensor de bajo costo: su precisión y resolución limitan la interpretación cerca de los umbrales.
 ## Funcionamiento
 
 1. Un sensor DHT11 (bus digital de un hilo propio del fabricante) mide la temperatura y la humedad.
 2. El STM32 adquiere y valida las mediciones cada 3 segundos (modo normal, DHT11 V1.3).
-3. El STM32 envía los datos a la Milk-V por UART con un [protocolo de texto verificable](docs/protocolo-uart.md).
-4. La Milk-V registra las mediciones, evalúa las alarmas y sirve una interfaz web local por Ethernet.
+3. El STM32 envía los datos a la Raspberry Pi por UART con un [protocolo de texto verificable](docs/protocolo-uart.md).
+4. La Raspberry Pi registra las mediciones, evalúa las alarmas y sirve una interfaz web en la red local.
 5. El usuario consulta los valores actuales, el historial y el diagnóstico del sistema desde el navegador. Los LED del equipo muestran el estado sin necesidad de abrir la web.
 
 ```
-┌──────────┐  DATA   ┌──────────────┐  UART 115200 8N1  ┌──────────────┐  Ethernet  ┌───────────┐
-│  DHT11   │◄───────►│ NUCLEO-L432KC│◄─────────────────►│ Milk-V Duo S │◄──────────►│ Navegador │
+┌──────────┐  DATA   ┌──────────────┐  UART 115200 8N1  ┌──────────────┐  Red local ┌───────────┐
+│  DHT11   │◄───────►│ NUCLEO-L432KC│◄─────────────────►│ Raspberry Pi │◄──────────►│ Navegador │
 └──────────┘         │  LED + botón │                   │ servicio + web│            └───────────┘
                      └──────────────┘                   └──────────────┘
 ```
@@ -39,7 +39,7 @@ Las inspecciones ocasionales de temperatura y humedad no revelan qué ocurrió f
 ```
 docs/       Documentación: descripción, requerimientos, arquitectura, matriz, protocolo, manual, roles, uso de IA
 firmware/   Firmware STM32 (NUCLEO-L432KC / NUCLEO-L412KB)
-linux/      Servicio en C para la Milk-V (src/, tests/)
+linux/      Servicio en C para la Raspberry Pi (src/, tests/)
 web/        Páginas estáticas de la interfaz web
 hardware/   Conexionado, lista de materiales, fotos y carcasa
 ```
@@ -68,7 +68,7 @@ Detalle en [roles.md](docs/roles.md).
 
 El hardware se valida antes de construir el resto del software:
 
-1. Prueba independiente de la Milk-V (arranque, consola, Ethernet).
+1. Prueba independiente de la Raspberry Pi (arranque, consola, red y UART).
 2. Prueba independiente del STM32 + sensor.
 3. Comunicación entre placas con datos ficticios.
 4. Integración del sensor real.
@@ -81,4 +81,4 @@ Ver [la guía de bring-up](docs/bringup-v0.md), [firmware/](firmware/) y [linux/
 
 ## Estado
 
-🚧 Aplicación definida; producto en desarrollo. La validación física y las pruebas de la matriz siguen pendientes. Ver [requerimientos.md](docs/requerimientos.md#6-decisiones-abiertas).
+El diseño prevé una Raspberry Pi Zero 2 W. Las pruebas de banco usaron una Raspberry Pi Zero W Rev 1.1 de 32 bits y una NUCLEO-L432KC. [Ensayos y revisiones probadas](tests/evidencias/zero-w-armv6.md) · [Decisiones abiertas](docs/requerimientos.md#6-decisiones-abiertas)

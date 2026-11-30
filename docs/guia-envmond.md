@@ -24,7 +24,7 @@ Un único proceso en C que corre en la SBC (**Raspberry Pi Zero 2 W** con Raspbe
 | `web` | **Fase C** | Funciones puras de la API: JSON con escape, formulario urlencoded con límites, `Origin`, límite de intentos, historial desde los CSV | Sin CivetWeb ni hilos: se prueba con CMocka como el resto (13 pruebas) |
 | `puente` | **Fase C** | Vista del estado y buzón de pedidos entre el lazo y los hilos HTTP | El lazo sigue siendo el único dueño del estado (§7.2) |
 | `http` (CivetWeb) | **Fase C** | Rutas de [interfaces.md §2bis](interfaces.md), redirecciones del bring-up, cabeceras de seguridad | Solo despacha y responde; la lógica está en `web` y `puente` |
-| Páginas (`linux/www/`) | **Fase C** | `bringup.html`, `ajustes.html` y un `index.html` **provisional** | JS y CSS en archivos propios por la CSP; las vistas de consulta y diagnóstico son de Juan Fernando |
+| Páginas (`linux/www/`) | **Fase C** | `bringup.html`, `ajustes.html`, el dashboard (`index.*`) y `diagnostico.*` | JS y CSS en archivos propios por la CSP (§7.6); el dashboard parte del diseño de Juan Fernando |
 
 ### 2.1 `config`
 
@@ -242,6 +242,44 @@ RF-46 pide una dirección de bring-up fija y conocida de antemano, y PB-06 la pr
 
 **Recomendación (pendiente de decidir con Andrew en PI-01 y probar en PB-06):** a) punto de acceso propio en bring-up. Es la única que cumple PB-06 en Windows y Linux sin configurar nada. Abre una pregunta que el formulario actual no cubre: **cómo pasa el equipo a la red del gabinete después del bring-up** (mantener el AP siempre, o agregar SSID y contraseña de Wi-Fi a la configuración, lo que cambiaría RF-41 e `interfaces.md` §3). `envmond` no depende de esa decisión: escucha en todas las interfaces.
 
+### 7.6 Vistas web y por qué la CSP exige archivos separados
+
+Todas las respuestas llevan `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'` (§7.3). Con `default-src 'self'` el navegador **solo ejecuta scripts y aplica hojas de estilo que vengan como archivos del mismo origen**. Bloquea:
+
+- `<script>…</script>` con código dentro y `<style>…</style>`;
+- los atributos de evento (`onclick=`, `onchange=`…), las URL `javascript:` y el atributo `style=`;
+- cualquier recurso de otro dominio (CDN, fuentes, imágenes).
+
+Se podría relajar con `'unsafe-inline'`, pero eso anula la protección principal de la CSP: si algún día un texto (por ejemplo, el nombre del gabinete) se inyectara mal en la página, el navegador ejecutaría el código inyectado. Por eso cada página es un trío de archivos:
+
+| Página | HTML | Estilo | Lógica | API |
+|---|---|---|---|---|
+| Inicio (dashboard) | `index.html` | `index.css` | `index.js` | `/api/estado` cada 2 s; `/api/historial` y `/api/config` cada 60 s |
+| Diagnóstico | `diagnostico.html` | `index.css` (compartido) | `diagnostico.js` | `/api/diagnostico` cada 2 s; `/api/estado` solo con el panel JSON abierto |
+| Bring-up y ajustes | `bringup.html`, `ajustes.html` | `estilo.css` | `comun.js` + `bringup.js` / `ajustes.js` | `/api/config`, `POST /api/bringup`, `POST /api/ajustes` |
+
+`bringup.html` usa `estilo.css` y no `index.css` porque en bring-up `http.c` solo deja pasar `/bringup.html`, `/estilo.css`, `/comun.js` y `/bringup.js`; todo lo demás redirige al formulario (RF-41).
+
+Reglas que siguen los JS:
+
+- eventos con `addEventListener`;
+- DOM con `createElement` y `textContent`, nunca `innerHTML` (así el nombre del gabinete nunca se interpreta como HTML);
+- posiciones calculadas con `elemento.style.left = …`. Eso es CSSOM y la CSP lo permite; lo que bloquea es el *atributo* `style=` en el HTML o puesto con `setAttribute`.
+
+El dashboard parte del diseño de Juan Fernando (`docs/disenos/dashboard-v0-fercho.html`, guardado sin cambios). Al adaptarlo se quitaron el simulador de datos y los umbrales fijos. Reglas de lo que muestra:
+
+- **Sin conexión:** si la API no responde, se ve "Sin conexión con el equipo" y "—"; nunca valores inventados ni el último dato viejo.
+- **Estado y LED** salen solo de `estado_sistema` y `medicion.estado_sensor`, con la prioridad de `protocolo-uart.md` §5 (reset > falla de sensor > alarma > bring-up > normal).
+- **"Sin datos del STM32":** se muestra si `uart.seg_desde_ultima` es `null` o mayor de 7 s. Ese campo es el tiempo desde la última trama *del STM32*, no el latido de Linux; si la página responde, `envmond` está vivo, y el patrón "sin latido de Linux" no se puede deducir desde la web. Por eso los LED se muestran como "desconocido".
+- **Alarma frente a lectura fuera del perfil:** la alarma solo se anuncia con `estado_sistema = 2`, que exige 5 lecturas seguidas e histéresis (RF-24). En las tarjetas, la comparación instantánea con los umbrales de `/api/config` se llama "lectura actual fuera del perfil", para no confundirla con la alarma.
+
+Las comprobaciones del caso F de la integración vigilan estas reglas:
+
+- ninguna página tiene contenido en línea ni recursos externos;
+- los `<script>` llevan `src`;
+- los JS no usan `innerHTML`;
+- cada campo con guion bajo que usan los JS existe en `interfaces.md`. Por eso las variables propias van en camelCase.
+
 ## 8. Preguntas probables del profesor
 
 1. **¿Qué pasa si se va la luz mientras se guarda la configuración?** Queda la anterior o la nueva, completa, nunca una mezcla: se escribe un temporal, se sincroniza y se renombra de forma atómica. PU-07 lo prueba fallando en cada paso y PB-04 con cortes reales.
@@ -285,6 +323,6 @@ RF-46 pide una dirección de bring-up fija y conocida de antemano, y PB-06 la pr
   - **CivetWeb en un commit de desarrollo**, no en una release; hay que actualizarlo cuando se publique la corrección de `chunked` + `Content-Length`.
   - **Hora del navegador:** solo corrige un reloj anterior a 2026-01-01; un reloj adelantado o atrasado pero posterior a esa fecha no se corrige sin NTP.
   - **RF-61:** `proceso` vale `"desconocido"` para los sockets de otros usuarios (`interfaces.md` §2bis).
-  - **`index.html` es provisional:** lo reemplazan las vistas de consulta y diagnóstico de Juan Fernando, que dependen del contrato §2bis (pendiente de su aprobación).
+  - **Vistas web probadas solo en host:** Chrome headless de escritorio; falta el celular sin internet (PS-10) y la verificación de Andrew en la Raspberry (PI-08, PI-10, PI-15).
   - **RF-46:** falta decidir el acceso al bring-up (§7.5) y cómo se une el equipo a la red después.
   - Las pruebas de la web en host (`make integracion`, casos F y G) son de desarrollo; PI-14, PB-02, PB-03 y PB-06 se verifican formalmente en la placa.

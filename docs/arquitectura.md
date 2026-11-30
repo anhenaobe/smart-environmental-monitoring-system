@@ -1,12 +1,12 @@
 # Arquitectura de la solución
 
-Versión: 0.3 (adaptación DHT11; hardware, imagen Linux y servidor HTTP aún sin validar)
+Versión 0.4 — Raspberry Pi, DHT11 y alcance de las pruebas de desarrollo
 
 Este documento describe **cómo** se construye el sistema. El **qué** está en [requerimientos.md](requerimientos.md) y el **para qué** en [descripcion-sistema.md](descripcion-sistema.md). Los contratos entre partes están en [protocolo-uart.md](protocolo-uart.md) e [interfaces.md](interfaces.md).
 
 Los diagramas están en Mermaid y GitHub los muestra directamente.
 
-> **Aplicación:** supervisión de un gabinete documental pequeño para conservación preventiva del papel. El perfil sugerido de **18–22 °C y 35–50 % HR** es editable; ver [criterios-conservacion.md](criterios-conservacion.md). Sin control climático ni validación física todavía.
+> **Aplicación:** supervisión de un gabinete documental pequeño para conservación preventiva del papel. El perfil sugerido de **18–22 °C y 35–50 % HR** es editable; ver [criterios-conservacion.md](criterios-conservacion.md). La aplicación es de vigilancia. [Alcance de las pruebas de banco](../tests/evidencias/zero-w-armv6.md)
 
 ## 1. Vistas
 
@@ -15,7 +15,7 @@ Los diagramas están en Mermaid y GitHub los muestra directamente.
 | Lógica | ¿Qué bloques hay y qué hace cada uno? | §2 |
 | Física | ¿Qué hardware hay y cómo se conecta? | §3 |
 | Firmware | ¿Cómo está organizado el programa del STM32? | §4 |
-| Software Linux | ¿Qué procesos, módulos y archivos hay en la Milk-V? | §5 |
+| Software Linux | ¿Qué procesos, módulos y archivos hay en la SBC? | §5 |
 | Comportamiento | ¿Cómo interactúan las partes en el tiempo? | §6 |
 | Decisiones | ¿Por qué se eligió cada cosa? | §7 |
 
@@ -31,7 +31,7 @@ flowchart LR
         F4[Watchdog e instrumentación]
     end
     F <-- "UART · tramas ENV/STA/BTN y SYS/ACK" --> L
-    subgraph L["Milk-V Duo S · Linux · envmond"]
+    subgraph L["Raspberry Pi · Linux · envmond"]
         L1[Recepción y validación]
         L2[Registro e historial]
         L3[Alarmas]
@@ -39,7 +39,7 @@ flowchart LR
         L5[Métricas del sistema]
         L6[Servidor HTTP + JSON]
     end
-    L6 <-- "HTTP · Ethernet o USB" --> U[Navegador del usuario]
+    L6 <-- "HTTP · red local" --> U[Navegador del usuario]
     F3 --> V[LED en la carcasa]
 ```
 
@@ -60,43 +60,27 @@ flowchart LR
 
 ## 3. Vista física
 
+La SBC de destino es la Raspberry Pi Zero 2 W. El banco usó una Raspberry Pi Zero W Rev 1.1 con Raspberry Pi OS de 32 bits y una NUCLEO-L432KC.
+
 ```mermaid
 flowchart LR
-    PSU["Fuente USB 5 V"] --> DUO
-    PSU --> NUC
-    subgraph DUO["Milk-V Duo S"]
-        J3["Conector J3 · 3,3 V"]
-        ETH["RJ45 100 Mbps"]
-        SD["microSD"]
-    end
-    subgraph NUC["NUCLEO-L432KC / L412KB"]
-        U1["USART1"]
-        DATA["GPIO PB5 / D11"]
-        GPIO["GPIO"]
-    end
-    J3 -- "TX Duo → RX STM32 (PA10)" --> U1
-    U1 -- "TX STM32 (PA9) → RX Duo" --> J3
-    J3 --- GND((GND común)) --- NUC
-    DATA -- "DATA, 3V3, GND" --> DHT["DHT11"]
-    GPIO --> LEDV["LED verde"]
-    GPIO --> LEDR["LED rojo"]
-    BTN["Pulsador"] --> GPIO
-    ETH --- RED["Router o PC"]
+    USB1["USB 5 V"] --> PI
+    USB2["USB 5 V"] --> MCU
+    PI["Pi Zero W · microSD y Wi-Fi"] <-- "PL011 ↔ USART1 · 3,3 V" --> MCU["NUCLEO-L432KC"]
+    PI --- GND((GND común)) --- MCU
+    MCU <-- "PB5/D11 · DATA" --> DHT[DHT11]
+    MCU --- IO["LED y pulsador de reset"]
 ```
 
-### Asignación de pines (propuesta, se confirma en PI-01 y PI-02)
+| Señal | NUCLEO-L432KC | Raspberry Pi Zero W |
+|---|---|---|
+| UART STM32 TX → Linux RX | PA9/D1 | GPIO15/RXD0, pin físico 10 |
+| UART Linux TX → STM32 RX | PA10/D0 | GPIO14/TXD0, pin físico 8 |
+| Masa común | GND | Pin físico 6 |
+| DHT11 | PB5/D11 para DATA, 3,3 V si la variante lo admite | — |
+| LED y pulsador | LD3/PB3, PB0/D3 para LED externo, PA12/D2 para reset | — |
 
-| Señal | NUCLEO-L432KC / L412KB | Milk-V Duo S | Nota |
-|---|---|---|---|
-| UART STM32 TX → Linux RX | PA9 (D1), USART1 | Candidata UART2 RX, B12/J3 pin 13 | No usar UART0 del J3 (pines 8 y 10): es la consola de Linux |
-| UART Linux TX → STM32 RX | PA10 (D0), USART1 | Candidata UART2 TX, B11/J3 pin 11 | La USART2 del NUCLEO va al ST-LINK (puerto virtual) y queda para depuración |
-| GND | GND | J3 pin 6 | Revisar la versión de la placa: el pin 9 es GPIO en v1.1 y GND desde v1.2 |
-| DHT11 DATA | PB5 (D11), GPIO open-drain | — | Pull-up de 4,7 kΩ a 3,3 V; verificar revisión del módulo |
-| LED verde | PB3/D13 (LD3 de placa) | — | Resistencia en serie según el LED |
-| LED rojo | PB0/D3 (LED externo) | — | |
-| Botón de reset | PA12/D2 (pulsador externo con pull-up) | — | Activo en bajo, antirrebote por software |
-
-Los pines del NUCLEO se contrastaron con el manual UM1956; comprobar puentes de soldadura/pines GPIO (ver firmware/README.md) y continuidad antes de cablear. El pulsador NRST no es el pulsador de factory reset. La selección UART2 de la Milk-V es solo candidata hasta comprobar DT, pinmux y loopback. Las alimentaciones de las dos placas **no** se unen; solo se comparte GND.
+Las placas se alimentaron por USB de forma independiente. El servicio abre `/dev/serial0`, enlazado a `/dev/ttyAMA0` en el banco. [Cableado y alimentación](../hardware/README.md) · [Ensayos por revisión](../tests/evidencias/zero-w-armv6.md)
 
 ## 4. Firmware del STM32
 
@@ -123,7 +107,7 @@ flowchart TB
 | IWDG de ~4 s refrescado solo en el lazo | Si cualquier tarea se cuelga, el lazo deja de refrescar y el STM32 se reinicia (RF-05) |
 | Lógica pura separada de la HAL (`dht11`, `env_protocol`, `env_control`) | Se prueba en el PC con C y assert (PU-01, PU-02, PU-03, PU-10) |
 
-## 5. Software en la Milk-V
+## 5. Software en la Raspberry Pi
 
 ### Procesos
 
@@ -165,7 +149,7 @@ flowchart LR
 | `config`, `logger`, `http`/API y páginas de bring-up/ajustes | Mateo | PU-07, PU-09, PU-11, PU-14, PU-15 |
 | `metrics` y páginas de consulta y diagnóstico | Juan Fernando | PU-08, PI-08, PI-10 |
 
-### Archivos en la Milk-V
+### Archivos en la Raspberry Pi
 
 | Ruta | Contenido | Dónde vive | Lo borra el factory reset |
 |---|---|---|---|
@@ -176,13 +160,14 @@ flowchart LR
 | `/etc/envmon/reset.pending` | Marcador durable de restablecimiento pendiente | microSD | Se elimina al finalizar el reset |
 | `/var/lib/envmon/AAAA-MM-DD.csv` | Historial agregado | microSD | Sí |
 
-La imagen oficial de la Duo S está basada en Buildroot y puede usar `init` de BusyBox en lugar de systemd. En el montaje anterior uCuPViewer, la placa real usaba Debian forky/sid, kernel 5.10.4-20240527-2+, arquitectura riscv64 y systemd; [evidencia del 5 de noviembre](https://github.com/anhenaobe/uCuPViewer/blob/737c89fece8e1244e8d76db4acdbf6a78dbf1f58/docs/debug/milkv_usb_diagnostico.md). **Supervisor elegido: systemd** (decisión de Mateo), con `Restart=always`, `RestartSec=1`, usuario `envmon` y `ProtectSystem=strict`; ver `linux/systemd/`. Confirmar en PI-01 que la imagen instalada sigue usando systemd; PI-07 verifica el reinicio tras `kill -9`. El estado actual vive en memoria de `envmond` y se expone directamente por HTTP/JSON; no se duplica cada segundo en un archivo de `/run`.
+La Raspberry Pi usa Raspberry Pi OS con systemd. La unidad configura el usuario `envmon`, `Restart=always`, `RestartSec=1` y `ProtectSystem=strict`. El estado vive en memoria y se expone mediante HTTP/JSON. El arranque y la recuperación en hardware se ensayaron con la unidad de la Fase B. [Unidad de servicio](../linux/systemd/envmond.service) · [Revisiones probadas](../tests/evidencias/zero-w-armv6.md)
 
 ### Compilación
 
 | Objetivo | Comando previsto | Para qué |
 |---|---|---|
-| Duo S (RISC-V) | `make` con el toolchain del SDK de Milk-V | Binario que se copia a la placa |
+| Raspberry Pi Zero W (ARMv6 hard-float) | `make -C linux all CC=gcc` en Raspberry Pi OS de 32 bits | Compilación nativa de banco |
+| Raspberry Pi Zero 2 W | `make -C linux all CC=gcc` en la imagen de destino | Compilación para el despliegue |
 | Host (x86) | `make host` | Correr el servicio en el PC con un puerto serie virtual (`socat`) y Valgrind |
 | Pruebas | `make test` | Pruebas unitarias (Unity o CMocka) |
 | Firmware | PlatformIO o STM32CubeIDE + `arm-none-eabi-size` | Binario del STM32 y verificación de tamaño (RNF-13) |

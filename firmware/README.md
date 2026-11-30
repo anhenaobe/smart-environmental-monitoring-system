@@ -34,8 +34,8 @@ El firmware real reporta `fw=0.3.0` en `STA`.
 
 | Señal | GPIO | Arduino / conector | Conexión |
 |---|---|---|---|
-| USART1 TX (AF7) | PA9 | D1 / CN3.1 | RX UART dedicada de Milk-V |
-| USART1 RX (AF7) | PA10 | D0 / CN3.2 | TX UART dedicada de Milk-V |
+| USART1 TX (AF7) | PA9 | D1 / CN3.1 | Raspberry Pi GPIO15/RX (pin físico 10) |
+| USART1 RX (AF7) | PA10 | D0 / CN3.2 | Raspberry Pi GPIO14/TX (pin físico 8) |
 | GND | — | CN3.4 o CN4.2 | GND común SBC–MCU–sensor |
 | DHT11 DATA | PB5 | D11 / CN3.14 | DATA/S del DHT11, pull-up a 3,3 V |
 | Sensor 3.3 V | — | +3V3 / CN4.14 | VDD del DHT11 (verificar versión) |
@@ -46,7 +46,7 @@ El firmware real reporta `fw=0.3.0` en `STA`.
 
 - **No conectar 5 V ni unir las salidas de alimentación de ambas placas.**
   Alimentarlas por USB de forma independiente durante las pruebas. UART a
-  3,3 V, TX/RX cruzados. Confirmar pinmux/niveles de Milk-V antes de conectar.
+  3,3 V, TX/RX cruzados. Confirmar el pinmux PL011 y los niveles antes de conectar. [Banco y conexión](../hardware/README.md)
 - Retirar el jumper de demostración D2–GND, si viene instalado. Si D2 queda
   a GND iniciará una solicitud de reset a los 10 s. El botón B1 del NUCLEO es
   **NRST** de MCU, no el botón de aplicación.
@@ -100,12 +100,13 @@ Las tablas de pines de ambas NUCLEO confirman PB5/D11 y AF7 (USART1).
   a 0 (~20 ms) para no prolongarlo. Si se exceden los 30 ms se libera
   la línea y se reporta estado 1. No usar breakpoints dentro de la
   captura de pulsos para validar tiempos.
-- Formato DHT11 V1.3: humedad entera, byte de fracción HR obligatorio
-  cero, magnitud entera de temperatura, décimas de temperatura en
-  los 7 bits inferiores del cuarto byte (bit 7 indica signo negativo),
-  y checksum aditivo de los cuatro bytes previos módulo 256. Se admite
-  el formato entero de las variantes antiguas (fracción 0). Otros
-  formatos con fracción de humedad no se interpretan automáticamente.
+- Formato DHT11: humedad entera y décimas de HR, magnitud entera y
+  décimas de temperatura (bit 7 del cuarto byte para el signo), y
+  checksum aditivo de los cuatro bytes previos módulo 256. Se admite la
+  fracción cero de la hoja V1.3 y las décimas observadas en el módulo de
+  banco y documentadas en el manual ASAIR de diciembre de 2022. Se
+  rechazan los bytes fraccionales mayores que 9.
+  [Manual DHT11 de ASAIR, §5.2](https://www.aosong.com/userfiles/files/media/DHT11%E6%B8%A9%E6%B9%BF%E5%BA%A6%E4%BC%A0%E6%84%9F%E5%99%A8%E8%AF%B4%E6%98%8E%E4%B9%A6%EF%BC%88%E4%B8%AD%EF%BC%89%20A0-1208.pdf).
   Se aceptan valores −20…60 °C y 5…95 % HR según la hoja V1.3, con
   formato UART preservado en centésimas, sin fingir resolución de 0,01.
   Revisiones antiguas tienen rango más estrecho; comprobar el módulo
