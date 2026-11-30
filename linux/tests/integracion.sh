@@ -180,6 +180,7 @@ else
     comprobar "F: en bring-up / redirige a /bringup.html" \
         sh -c "curl -s -D - -o /dev/null '$URL/' | tr -d '\r' | grep -qx 'Location: /bringup.html'"
     comprobar "F: en bring-up /ajustes.html tambien redirige" [ "$(cod "$URL/ajustes.html")" = 302 ]
+    comprobar "F: en bring-up /diagnostico.html tambien redirige" [ "$(cod "$URL/diagnostico.html")" = 302 ]
     comprobar "F: /bringup.html responde 200" [ "$(cod "$URL/bringup.html")" = 200 ]
     cab -H 'Origin: http://evil.example' "$URL/bringup.html" > "$W/f.cab"
     comprobar "F: CSP y X-Frame-Options en los archivos" \
@@ -231,6 +232,11 @@ else
     comprobar "F: un segundo bring-up -> 409" [ "$(cod -d "$FORM&password=otra-clave-9" "$URL/api/bringup")" = 409 ]
     comprobar "F: en normal /bringup.html redirige a /" \
         sh -c "curl -s -D - -o /dev/null '$URL/bringup.html' | tr -d '\r' | grep -qx 'Location: /'"
+    for pag in / /index.css /index.js /diagnostico.html /diagnostico.js /ajustes.html; do
+        comprobar "F: en normal $pag responde 200" [ "$(cod "$URL$pag")" = 200 ]
+    done
+    comprobar "F: index y diagnostico solo cargan recursos locales" \
+        sh -c "! grep -hoE '(src|href)=\"[^\"]*\"' '$WWW/index.html' '$WWW/diagnostico.html' | grep -vE '=\"/'"
     comprobar "F: /api/config sin admin_hash" sh -c "curl -s '$URL/api/config' | grep -q '\"modo\":\"normal\"' && ! curl -s '$URL/api/config' | grep -q 'hash'"
 
     AJ='nombre=Gabinete+A&temp_min=18&temp_max=25&hr_min=35&hr_max=50'
@@ -259,7 +265,20 @@ else
     wait "$SIM_PID" 2>/dev/null || true
     detener f
     comprobar "F: RNF-12: sin URLs externas en www/" sh -c "! grep -rniE 'https?://' '$WWW'"
-    comprobar "F: sin scripts ni estilos en linea (CSP)" sh -c "! grep -rnE '<script>|<style|style=|onclick=' '$WWW'"
+    comprobar "F: sin scripts ni estilos en linea (CSP)" \
+        sh -c "! grep -rnE '<script>|<style|style=|[[:space:]]on[a-z]+=|javascript:' '$WWW'"
+    comprobar "F: los <script> de las paginas tienen src" \
+        sh -c "! grep -hE '<script' '$WWW'/*.html | grep -v 'src=\"/'"
+    comprobar "F: los JS no usan innerHTML, eval ni atributos style" \
+        sh -c "! grep -nE 'innerHTML|outerHTML|eval\\(|new Function|setAttribute\\(\"style' '$WWW'/*.js"
+    # Campos del contrato: cada identificador con guion bajo de las vistas
+    # (las variables propias van en camelCase) debe aparecer en interfaces.md.
+    # No cubre los campos de una sola palabra (ts, hr, prom, fw...).
+    for js in index.js diagnostico.js; do
+        ajenos=$(grep -oE '\b[a-z][a-z0-9]*_[a-z0-9_]+\b' "$WWW/$js" | sort -u | while read -r c; do
+            grep -qw -- "$c" "$AQUI/../docs/interfaces.md" || echo "$c"; done)
+        comprobar "F: $js solo usa campos de interfaces.md${ajenos:+ (fuera: $ajenos)}" [ -z "$ajenos" ]
+    done
 
     echo "== G. /api/estado frente a las tramas: normal, estado != 0 y sin datos =="
     reiniciar_dirs
