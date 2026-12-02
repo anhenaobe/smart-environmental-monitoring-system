@@ -22,12 +22,13 @@
 - [Bring-up STM32 + Raspberry Pi Zero W](bringup-v0.md): instalación, cableado, diagnóstico y ensayos físicos pendientes.
 - [Registro de ejecuciones](../tests/registro.md): resultados offline y formato para evidencia de laboratorio.
 - [Banco Raspberry Pi Zero W ARMv6](../tests/evidencias/zero-w-armv6.md) con las revisiones y resultados de desarrollo.
+- [Despliegue de la Fase C con DHT11 real](../tests/evidencias/fase-c-zero-w-2026-12-01.md), incluida la medición de recursos de una hora.
 
 ## Producto y gestión
 
 | Documento | Contenido | Responsable |
 |---|---|---|
-| [Manual de usuario](manual-usuario.md) | Bring-up, uso diario, LED y factory reset para un usuario no experto | Juan Fernando |
+| [Manual de usuario](manual-usuario.md) | Bring-up, uso diario, LED y factory reset para un usuario no experto | Mateo |
 | [Roles](roles.md) | Roles, regla de verificación cruzada y registro de aportes | Todos |
 | [Uso de IA](uso-ia.md) | Cuándo, cómo y para qué se usó IA, y cómo se verificó | Mateo |
 | [Chats de IA](ia-chats/) | Transcripciones de los chats registrados | Quien usó la herramienta |
