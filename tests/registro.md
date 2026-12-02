@@ -78,3 +78,18 @@ Copiar una fila por sesión, guardar logs/fotos/capturas de analizador lógico j
 | PI-16 | | | | | | Pendiente | |
 | PF-01 | | | | | | Pendiente | |
 | PF-04 | | | | | | Pendiente | |
+
+## Criterio vigente de PU-08 — nota del 2026-12-01
+
+La placa de referencia para las capturas de `/proc` es la **Raspberry Pi Zero W Rev 1.1**, conforme a D9 y a la [matriz](../docs/matriz-verificacion.md). La fila anterior se conserva como evidencia fechada. PU-08 sigue en curso. Faltan capturas de la placa incorporadas como casos reproducibles y un valor esperado de CPU. El contraste en vivo de la Fase C no sustituye esos casos unitarios.
+
+## Despliegue de la Fase C — 2026-12-01
+
+Ejecución de desarrollo en `4bbc2a2` sobre la Raspberry Pi Zero W y la NUCLEO-L432KC con DHT11 real. Los estados formales siguen en la matriz. [Mediciones, límites y huellas](evidencias/fase-c-zero-w-2026-12-01.md)
+
+| Fecha | Prueba | Ejecuta | Resultado | Evidencia / limitación |
+|---|---|---|---|---|
+| 2026-12-01 | Compilación ARMv6, UART y revisión de flash | Andrew con Codex | Compilación y 7 PTY correctas. UART con incidencia | 6 ENV válidas y 2 STA en el sondeo, una trama inválida sin saltos. Flash equivalente al firmware corregido. |
+| 2026-12-01 | PB-01/02/03, PI-08, PI-14 | Andrew con Codex | Flujo de web y datos comprobado | Chrome y API, formulario válido e inválido, dashboard, historial CSV y ajustes. Pendientes los criterios físicos o de duración que exceden ese ensayo. |
+| 2026-12-01 | PI-09, PI-10, PI-15, PS-10 | Andrew con Codex | Evidencia parcial | Alarma y recuperación por cambios de umbral. Diagnóstico con diferencias en IPv6 y descriptores. Servicio aislado de Internet y Chrome sin recursos externos. Quedan pendientes LED físico y celular. |
+| 2026-12-01 | PI-07 y PS-09 | Andrew con Codex | Reinicio, persistencia y límites de recursos comprobados en el ensayo | HTTP recuperado en 1,950 s tras SIGKILL, CSV preservado tras el arranque. Una hora con CPU media de 0,624 %, RSS máximo de 2.188 KiB, cero errores UART o pérdidas y un incremento del contador DHT11. |
