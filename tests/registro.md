@@ -78,6 +78,9 @@ Copiar una fila por sesión, guardar logs/fotos/capturas de analizador lógico j
 | PI-16 | | | | | | Pendiente | |
 | PF-01 | | | | | | Pendiente | |
 | PF-04 | | | | | | Pendiente | |
+| PU-01 | 2026-12-04 (07:45, UTC−5) | `HEAD` (`main`), host | PC Ubuntu x86-64, GCC y Unity | Implementa Andrew / verifica Juan Fernando | Suma módulo 256 DHT11: vector `53, 0, 24, 4 → 81` pasa y alterar byte sin ajustar checksum se rechaza (3 Tests, 0 Failures) | Aprobada (host) | Verificada por Juan Fernando; log Unity en `/tmp/pu01_test/evidencia_pu01.txt` |
+| PU-02 | 2026-12-04 (07:49, UTC−5) | `HEAD` (`main`), host | PC Ubuntu x86-64, GCC y Unity | Implementa Andrew / verifica Juan Fernando | Decodificación DHT11 a centésimas (`2440`/`5300`), signo negativo, fracción, límites V1.3 y formato inválido (3 Tests, 0 Failures) | Aprobada (host) | Verificada por Juan Fernando; log Unity en `/tmp/pu02_test/evidencia_pu02.txt` |
+| PU-03 | 2026-12-04 (07:55, UTC−5) | `HEAD` (`main`), host | PC Ubuntu x86-64, GCC y Unity | Implementa Andrew / verifica Juan Fernando | Generación byte a byte de tramas `ENV` y `STA` con checksum, negativos y campos vacíos (3 Tests, 0 Failures) | Aprobada (host) | Verificada por Juan Fernando; log Unity en `tests/evidencias/pu03.txt` |
 
 ## Criterio vigente de PU-08 — nota del 2026-12-01
 
