@@ -2,6 +2,8 @@
 
 Prototipo de **vigilancia microclimática para conservación preventiva de documentos en papel**, usando **STM32 (NUCLEO-L432KC o NUCLEO-L412KB)** y **Raspberry Pi Zero** en el curso de Linux embebido. Monitoriza un **gabinete documental pequeño**, no una bodega completa.
 
+**Evidencia en video y fotos:** [tests/evidencias/multimedia.md](tests/evidencias/multimedia.md) · [carpeta en Drive](https://drive.google.com/drive/folders/1EOd8l2yUUf5ZKwgIBFw3-Nt7O4wKV4NT)
+
 ## Problema que resuelve
 
 Las inspecciones ocasionales de temperatura y humedad no revelan qué ocurrió fuera del horario de atención. Registramos el aire próximo a una colección documental y señalamos desviaciones respecto a los límites **configurados**. No controlamos el clima ni diagnosticamos daño del papel.

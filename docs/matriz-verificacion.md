@@ -106,3 +106,20 @@ Las pruebas unitarias corren en el host (x86) sobre los módulos de lógica pura
 ## 7. Registro de ejecuciones
 
 Cada ejecución se anota en `tests/registro.md` (o como comentario en el PR) con: ID de la prueba, fecha, commit del firmware y del servicio, quién la ejecutó, resultado (Aprobada / Falló / Bloqueada) y enlace a la evidencia (log, captura, foto o video). La columna **Estado** de esta matriz solo cambia cuando hay evidencia enlazada.
+
+## 8. Pruebas pendientes al cierre de la entrega (2026-12-04)
+
+Las pruebas en estado «Pendiente» no tienen verificación cruzada formal antes de la entrega.
+
+| Pruebas | Motivo |
+|---|---|
+| PS-01 | La corrida de 24 h quedó fuera del plazo; hay una corrida de 1 h en la placa ([fase-c-zero-w-2026-12-01.md](../tests/evidencias/fase-c-zero-w-2026-12-01.md)) |
+| PS-02, PS-03 | Falta un instrumento de referencia de temperatura y humedad |
+| PS-06 | Falta medidor de corriente |
+| PI-03, PI-13, PI-16 | Su criterio pide analizador lógico, que no estuvo disponible |
+| PB-05 | No hubo una persona externa disponible |
+| PB-06 | La dirección fija de RF-46 no se configuró; el acceso es por la IP de la red local |
+| PU-08 | En curso; faltan las capturas de `/proc` de la placa |
+| Demás pendientes | Ejecutadas en desarrollo ([zero-w-armv6.md](../tests/evidencias/zero-w-armv6.md), [fase-c-zero-w-2026-12-01.md](../tests/evidencias/fase-c-zero-w-2026-12-01.md) y [multimedia.md](../tests/evidencias/multimedia.md)), sin verificación cruzada formal |
+
+**Herramientas.** CMocka y Unity (pruebas unitarias), Valgrind/Memcheck (en el host y en la placa), `socat` con un STM32 simulado (integración), y `/proc`, `top`, `free` y `ss` (instrumentación). SystemTap no se usó en las pruebas ejecutadas: estaba previsto para PS-04, que sigue pendiente; el servicio es un solo proceso en C con métricas propias, y Valgrind más `/proc` cubrieron lo necesario.
