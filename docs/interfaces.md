@@ -1,6 +1,6 @@
 # Interfaces entre subsistemas
 
-Versión: 0.3 (borrador)
+Versión: 0.4 (incluye la API HTTP de la Fase C)
 
 Estos contratos separan el trabajo de cada rol. Para cambiar uno se necesita el acuerdo de los dos roles que conecta.
 
@@ -24,7 +24,7 @@ Definido en [protocolo-uart.md](protocolo-uart.md). **Andrew implementa el extre
   "estado_sistema": 1,
   "medicion": { "valida": true, "temp_c": 24.50, "hr": 53.10, "estado_sensor": 0, "seq": 42 },
   "uart": { "tramas_ok": 1200, "err_checksum": 0, "err_trama": 0, "desconocidas": 0, "perdidas": 0, "seg_desde_ultima": 0 },
-  "stm32": { "uptime_s": 3600, "err_i2c": 0, "causa_reset": 0, "fw": "0.1.0", "lazo_max_us": 850, "pila_libre_b": 2048 }
+  "stm32": { "uptime_s": 3600, "err_i2c": 0, "causa_reset": 0, "fw": "0.3.0", "lazo_max_us": 850, "pila_libre_b": 2048 }
 }
 ```
 
@@ -34,9 +34,9 @@ Definido en [protocolo-uart.md](protocolo-uart.md). **Andrew implementa el extre
 - Cuando `medicion.valida = false`, `temp_c` y `hr` valen `null`.
 - El registro histórico del propio `envmond` (Mateo) consume las muestras validadas en memoria y las agrega por minuto, sin leer un archivo JSON.
 
-## 2bis. API HTTP de `envmond` (propuesta v0.4, pendiente de aprobar por Juan Fernando)
+## 2bis. API HTTP de `envmond`
 
-Propuesta de Mateo para la Fase C, que se aprueba en la revisión del PR. Completa §2 sin cambiar sus campos: solo se agregan endpoints, `nombre` y las reglas comunes. El servidor HTTP corre dentro de `envmond` (CivetWeb) y escucha en el puerto 80.
+Contrato de Mateo para la Fase C, revisado por Juan Fernando en el PR #11. Completa §2 con endpoints, `nombre` y reglas comunes. La unidad de sistema sirve HTTP en el puerto 80 mediante CivetWeb dentro de `envmond`. [Revisión del PR #11](https://github.com/anhenaobe/smart-environmental-monitoring-system/pull/11)
 
 ### Reglas comunes
 
@@ -184,6 +184,6 @@ El servicio web detecta el modo bring-up porque falta el archivo de configuraci�
 
 ## 5. Pendientes
 
-Ver [requerimientos.md §6](requerimientos.md#6-decisiones-abiertas): aviso web → `envmond` (innecesario si el servidor HTTP corre dentro de `envmond`).
+Sigue pendiente acordar la dirección fija de primer acceso (RF-46). Los ajustes del formulario ya llegan al lazo de `envmond` mediante el servidor HTTP integrado. [Decisiones de requerimientos](requerimientos.md#6-decisiones-abiertas)
 
 **Hash de la contraseña (decidido, 2026-11-27):** `admin_hash` guarda el resultado de `crypt()` con SHA-512: `$6$`, una sal de 16 caracteres del alfabeto `./0-9A-Za-z` obtenida con `getrandom` y el resumen de 86 caracteres. El archivo nunca contiene la contraseña en claro.

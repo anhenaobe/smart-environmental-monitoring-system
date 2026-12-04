@@ -81,4 +81,4 @@ Ver [la guía de bring-up](docs/bringup-v0.md), [firmware/](firmware/) y [linux/
 
 ## Estado
 
-La placa final es la Raspberry Pi Zero W Rev 1.1 (ARMv6, Raspberry Pi OS de 32 bits, Wi-Fi de 2,4 GHz, sin Ethernet), con una NUCLEO-L432KC. Las pruebas de banco se hicieron en esa misma placa. [Ensayos y revisiones probadas](tests/evidencias/zero-w-armv6.md) · [Decisiones abiertas](docs/requerimientos.md#6-decisiones-abiertas)
+La placa final es la Raspberry Pi Zero W Rev 1.1 (ARMv6, Raspberry Pi OS de 32 bits, Wi-Fi de 2,4 GHz, sin Ethernet), con una NUCLEO-L432KC. Las pruebas de banco se hicieron en esa misma placa. [Banco ARMv6 y revisiones probadas](tests/evidencias/zero-w-armv6.md) · [Despliegue de la Fase C con DHT11 real](tests/evidencias/fase-c-zero-w-2026-12-01.md) · [Decisiones abiertas](docs/requerimientos.md#6-decisiones-abiertas)
