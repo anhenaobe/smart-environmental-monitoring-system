@@ -14,7 +14,7 @@ Las pruebas unitarias corren en el host (x86) sobre los módulos de lógica pura
 
 | ID | Req. | Prueba | Criterio de aceptación | Implementa | Verifica | Herramienta | Estado |
 |---|---|---|---|---|---|---|---|
-| PU-01 | RF-02 | Suma módulo 256 del DHT11 con vectores válidos y alterados | Bytes 53, 0, 24, 4 → 81; alterar un byte sin ajustar la suma se rechaza | Andrew | Juan Fernando | Unity (host) | Pendiente |
+| PU-01 | RF-02 | Suma módulo 256 del DHT11 con vectores válidos y alterados | Bytes 53, 0, 24, 4 → 81; alterar un byte sin ajustar la suma se rechaza | Andrew | Juan Fernando | Unity (host) |Aprobada |
 | PU-02 | RF-01 | Decodificación DHT11 a centésimas de °C y % HR | Vectores de signo, fracción, límites de V1.3 y formato inválido; 24,4 °C/53 % HR → 2440/5300 | Andrew | Juan Fernando | Unity (host) | Pendiente |
 | PU-03 | RF-10 | Generación de las tramas `ENV` y `STA` en el firmware | Coinciden byte a byte con los vectores de [protocolo-uart.md](protocolo-uart.md), incluidos el checksum, los valores negativos y los campos vacíos | Andrew | Juan Fernando | Unity (host) | Pendiente |
 | PU-04 | RF-11 | Parser de Linux: tramas válidas de todos los tipos | Todos los campos se decodifican correctamente | Mateo | Juan Fernando | CMocka/Unity (host) | Aprobada |
