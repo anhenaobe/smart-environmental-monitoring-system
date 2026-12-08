@@ -46,11 +46,11 @@ El firmware real reporta `fw=0.3.0` en `STA`.
 
 - **No conectar 5 V ni unir las salidas de alimentación de ambas placas.**
   Alimentarlas por USB de forma independiente durante las pruebas. UART a
-  3,3 V, TX/RX cruzados. Confirmar el pinmux PL011 y los niveles antes de conectar. [Banco y conexión](../hardware/README.md)
+  3,3 V, TX/RX cruzados. Confirmar la UART PL011 y los niveles antes de conectar. [Banco y conexión](../hardware/README.md)
 - Retirar el jumper de demostración D2–GND, si viene instalado. Si D2 queda
   a GND iniciará una solicitud de reset a los 10 s. El botón B1 del NUCLEO es
   **NRST** de MCU, no el botón de aplicación.
-- **No usar los antiguos pines PB6/PB7 del SHT31**. DHT11 usa un bus
+- **No usar PB6/PB7: el DHT11 va en PB5**. DHT11 usa un bus
   digital de una sola línea, no I²C ni Dallas/Maxim 1-Wire. PB5 en modo
   GPIO deja disponible la UART y los pines de botón/LED/depuración.
 - Para el DHT11 desnudo de cuatro pines, con rejilla hacia el observador

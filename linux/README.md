@@ -15,9 +15,6 @@ servicio**:
   probar otros estados y simular ACK explícitamente. No registra ni controla
   el clima, no instala servicios, no escribe configuración ni borra histórico
   o crea `reset.pending`.
-- `milkv_readonly_probe.sh`: **histórico**. Inventario de solo lectura de la
-  Milk-V Duo S, que se perdió el 2026-11-27; no aplica a la Raspberry Pi Zero W
-  y se conserva sin cambios como registro.
 - `Makefile` y [pruebas PTY](../tests/test_uart_virtual.py): compilación nativa
   Linux, sin dependencias adicionales fuera de GCC, make y Python 3 para tests.
 
@@ -221,19 +218,6 @@ en cierres normales. Esto no verifica el kernel/DT real, pines, voltajes,
 transmisión eléctrica, cadencia de la STM32 ni adquisición del DHT11. Lo que
 sí se ensayó en la Raspberry Pi Zero W está en
 [tests/evidencias/zero-w-armv6.md](../tests/evidencias/zero-w-armv6.md).
-
-### Histórico: Milk-V Duo S
-
-Hasta el 2026-11-27 la SBC era una Milk-V Duo S (SG2000, RISC-V, Debian
-`riscv64`), que se perdió ese día y se reemplazó por la Raspberry Pi Zero W.
-Para ella se había preparado un procedimiento propio que ya no aplica:
-inventario con `milkv_readonly_probe.sh`, identificación de la UART2 candidata
-en los pines 11/13 del conector J3 (3,3 V; el J4 es de 1,8 V) con `cvi_pinmux`
-o `duo-pinmux`, consola UART0 en J3 8/10 recuperada con un USB-TTL Prolific y
-compilación nativa RISC-V. Ese procedimiento solo se verificó en host y PTY;
-no llegó a ejecutarse en la placa. El detalle está
-en el historial de git de este archivo y en el registro del proyecto anterior
-([uCuPViewer](https://github.com/anhenaobe/uCuPViewer/blob/main/docs/debug/milkv_usb_diagnostico.md)).
 
 ## 6. Servicio `envmond`: compilación, pruebas e instalación
 

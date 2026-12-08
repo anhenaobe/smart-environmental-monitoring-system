@@ -9,7 +9,11 @@ Ejecución en la Raspberry Pi Zero W con la NUCLEO-L432KC, el DHT11 real y la Fa
 | PI-08, PI-02 | [Video montaje y dashboard](https://drive.google.com/file/d/1heIEQRvN5nsu_5qVTHzWnOpyAVEIYCcr/view) | Recorrido del montaje y del dashboard con lecturas reales del DHT11 |
 | PI-14 | [Video contraseña incorrecta](https://drive.google.com/file/d/1K_ustG0DXA8YV1SKplCOdwqPCB3pa1Dw/view) | Ajustes con contraseña incorrecta: no se guarda nada |
 | PI-14 | [Video contraseña correcta](https://drive.google.com/file/d/1PhcBxEJtWK4Y6Bl-0J4uv6uK0T73hLVJ/view) | Ajustes con la contraseña correcta: se aplican los umbrales nuevos |
+| PI-02, PI-08 | [Video sensor y dashboard en tiempo real](https://drive.google.com/file/d/12dEWiHndinS9JM1Qy5Sc06Eh4O8d3nGV/view) | Interacción humana con el sensor y respuesta del dashboard en tiempo real |
+| PF-02 | [Video factory reset con botón](https://drive.google.com/file/d/1Y5l8ZcM5IZDbUiUKAsUWuCy2N1jlCbOF/view) | Botón sostenido 10 s y regreso al bring-up |
+| PI-09 | [Video lectura fuera del perfil](https://drive.google.com/file/d/1tbzHPpL6AjDXjthNxN9UVsKaI7j-YFrb/view) | La medición sale del perfil configurado, se indica la alarma y vuelve a normal |
+| PI-08 | [Video navegación del dashboard](https://drive.google.com/file/d/1JxhxqAcHN0VcYtSE5IP1V0k8kBVmXQls/view) | Páginas y bloques del dashboard |
 
-Pendiente de evidencia multimedia: factory reset con botón (PF-02), patrones de LED (PI-13) y carcasa (PS-07).
+Pendiente de evidencia multimedia: patrones de LED (PI-13) y carcasa (PS-07).
 
 ![Montaje del banco](fotos/HW_montaje-banco.jpg)

@@ -57,8 +57,6 @@ Resumen. El detalle (vistas lógica, física, de firmware y de software, diagram
 
 Conexión UART: TX↔RX cruzados + GND común, lógica de 3,3 V en ambas placas. Las líneas de alimentación de las placas no se unen. En la Raspberry Pi Zero W se usa la UART PL011 en GPIO14/TXD0 (pin físico 8) y GPIO15/RXD0 (pin físico 10), con GND en el pin físico 6; `/dev/serial0` apunta a `/dev/ttyAMA0`. El arranque usa `enable_uart=1`, `uart_2ndstage=0` y `dtoverlay=disable-bt` (el overlay desactiva el Bluetooth) en `/boot/firmware/config.txt`; en `cmdline.txt` se retiró la consola serie y se conservó `console=tty1`. Detalle en [hardware/README.md](../hardware/README.md) y [linux/README.md §6](../linux/README.md#6-servicio-envmond-compilación-pruebas-e-instalación). No se usa SPI.
 
-**Historia.** La Milk-V Duo S se perdió el 2026-11-27 y se reemplazó por la Raspberry Pi Zero W.
-
 ## 5. Software
 
 ### Firmware (STM32, C)
@@ -141,8 +139,8 @@ Las fallas (sensor desconectado, Linux sin latido) no son estados del sistema si
 
 | Riesgo | Por qué importa | Mitigación |
 |---|---|---|
-| Un periférico de la Milk-V no funciona como se esperaba | En el reto anterior el SPI convencional de la Milk-V no estuvo disponible y hubo que usar GPIO | La UART dedicada se prueba primero, con un lazo TX→RX (PI-01), antes de escribir el servicio |
-| El servidor web no queda demostrado en la placa | En el reto anterior el servidor web en la Milk-V no quedó demostrado en el montaje probado | Servidor embebido en `envmond`; PI-08 se ejecuta en la Raspberry Pi Zero W, no en un PC |
+| Un periférico de la SBC del reto anterior no funciona como se esperaba | En el reto anterior el SPI convencional de la SBC no estuvo disponible y hubo que usar GPIO | La UART dedicada se prueba primero, con un lazo TX→RX (PI-01), antes de escribir el servicio |
+| El servidor web no queda demostrado en la placa | En el reto anterior el servidor web en la SBC no quedó demostrado en el montaje probado | Servidor embebido en `envmond`; PI-08 se ejecuta en la Raspberry Pi Zero W, no en un PC |
 | Resultados nominales que no se miden | Valores declarados en código (frecuencias, tasas) no equivalen a valores medidos | Todo criterio de la matriz es numérico y medible, con herramienta asignada |
 | UART principal de la Raspberry Pi Zero W ocupada | Sin configurar, el PL011 lo usa el Bluetooth y la UART puede ser la consola serie | `enable_uart=1`, `uart_2ndstage=0` y `dtoverlay=disable-bt` en `config.txt`; consola serie retirada de `cmdline.txt`, con `console=tty1` conservada. Respaldar ambos archivos y asegurar acceso por red antes de cambiar el arranque ([linux/README.md §6](../linux/README.md#6-servicio-envmond-compilación-pruebas-e-instalación)) |
 | Herramientas de análisis en la placa | Hay que comprobar memoria y llamadas al sistema en el equipo real | Valgrind (Memcheck) comprobado en la Raspberry Pi Zero W: 30 min con UART virtual sin errores y la integración 38/38 bajo Memcheck ([evidencia](../tests/evidencias/zero-w-armv6.md)). SystemTap no se usó. El build de host x86 con puerto serie virtual (`socat`) sigue como verificación principal |
