@@ -34,8 +34,6 @@ file linux/uart_probe        # ELF32 ARM EABI5, ARMv6, hard-float
 
 Configurar el PL011 en GPIO14/15 como en [linux/README.md §2 y §6](../linux/README.md): respaldar `config.txt` y `cmdline.txt` y asegurar el acceso por red; `enable_uart=1`, `uart_2ndstage=0` y `dtoverlay=disable-bt` en `/boot/firmware/config.txt`; retirar la consola serie de `cmdline.txt` y conservar `console=tty1`. Tras reiniciar, comprobar `/dev/serial0 → /dev/ttyAMA0` con `root:dialout` `0660`, revisar que nadie use el puerto y hacer el loopback físico entre los pines 8 y 10 **sin STM32 conectada** (linux/README.md §3).
 
-**Histórico: Milk-V Duo S.** Hasta el 2026-11-27 este paso se había preparado para una Milk-V Duo S (RISC-V, Debian `riscv64`): inventario con `linux/milkv_readonly_probe.sh`, UART2 candidata en J3 11/13 con `cvi_pinmux`, consola UART0 recuperada con un USB-TTL Prolific y J4 de 1,8 V sin usar. La placa se perdió ese día y se reemplazó por la Raspberry Pi Zero W; ese procedimiento ya no aplica.
-
 ## 4. Ensayos por etapas
 
 | Paso | Qué hace Andrew | Qué observar / guardar |

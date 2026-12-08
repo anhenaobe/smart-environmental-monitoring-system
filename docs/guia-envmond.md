@@ -6,7 +6,7 @@ Esta guía explica **qué hace** el servicio Linux `envmond`, **por qué** está
 
 ## 1. Qué es `envmond` en una frase
 
-Un único proceso en C que corre en la SBC (**Raspberry Pi Zero W Rev 1.1** con Raspberry Pi OS de 32 bits: ARMv6 de 32 bits hard-float, un núcleo a 1 GHz y 512 MB; reemplaza a la Milk-V Duo S, que se perdió), con un hilo de servicio (más dos hilos HTTP de CivetWeb, §6.1 y §7): lee las tramas del STM32 por UART, valida cada medición, decide si hay alarma, guarda el historial agregado en la microSD, guarda la configuración del bring-up y la sirve por web.
+Un único proceso en C que corre en la SBC (**Raspberry Pi Zero W Rev 1.1** con Raspberry Pi OS de 32 bits: ARMv6 de 32 bits hard-float, un núcleo a 1 GHz y 512 MB), con un hilo de servicio (más dos hilos HTTP de CivetWeb, §6.1 y §7): lee las tramas del STM32 por UART, valida cada medición, decide si hay alarma, guarda el historial agregado en la microSD, guarda la configuración del bring-up y la sirve por web.
 
 ## 2. Módulos
 
@@ -235,12 +235,12 @@ La Raspberry Pi Zero W no tiene RTC: tras un corte, el reloj arranca en la fecha
 
 ### 7.5 Análisis de RF-46 con la Raspberry Pi Zero W
 
-RF-46 pide una dirección de bring-up fija y conocida de antemano, y PB-06 la prueba desde un computador que nunca se conectó al equipo, **sin configurar nada en él**. Las opciones de `requerimientos.md` §6 eran de la Duo S (red USB con IP fija, Ethernet directa). La Zero W cambia el análisis: **no tiene Ethernet** y tiene un solo micro-USB de datos (OTG) además del de alimentación.
+RF-46 pide una dirección de bring-up fija y conocida de antemano, y PB-06 la prueba desde un computador que nunca se conectó al equipo, **sin configurar nada en él**. Las opciones de `requerimientos.md` §6 se pensaron para la placa anterior (red USB con IP fija, Ethernet directa). La Zero W cambia el análisis: **no tiene Ethernet** y tiene un solo micro-USB de datos (OTG) además del de alimentación.
 
 | Opción | A favor | En contra |
 |---|---|---|
 | a) **Punto de acceso Wi-Fi propio** en bring-up (p. ej. `envmon-XXXX`) con IP fija y DHCP para el cliente | Funciona con cualquier computador o celular con Wi-Fi, sin drivers ni IP manual; la dirección (p. ej. `http://192.168.4.1`) va en la etiqueta | Hay que configurar el AP en Raspberry Pi OS (NetworkManager o `hostapd` + `dnsmasq`) y apagarlo o mantenerlo tras el bring-up; sin Internet en ese modo, así que no hay NTP (por eso §7.4) |
-| b) **Red por USB** (*gadget* Ethernet con `dtoverlay=dwc2`) con IP fija | No depende de radio; misma idea que la red USB de la Duo S | Windows no siempre reconoce el *gadget* RNDIS/ECM sin instalar un driver, lo que choca con PB-06; obliga a usar el puerto de datos y alimentar desde el PC |
+| b) **Red por USB** (*gadget* Ethernet con `dtoverlay=dwc2`) con IP fija | No depende de radio | Windows no siempre reconoce el *gadget* RNDIS/ECM sin instalar un driver, lo que choca con PB-06; obliga a usar el puerto de datos y alimentar desde el PC |
 | c) DHCP del router + mDNS (`envmon.local`) | Sin red propia | Para unirse al Wi-Fi del router el equipo ya necesita el SSID y la contraseña, que es justo lo que no tiene en el bring-up; descarta RF-46 |
 | d) Ethernet directa | — | No hay puerto Ethernet sin un adaptador USB |
 
